@@ -8,7 +8,7 @@ import type {
 
 const SAME_ORIGIN: RequestInit = { credentials: "same-origin" };
 
-type Result = { ok: true } | { ok: false; error: string; legacyPassword?: boolean };
+type Result = { ok: true } | { ok: false; error: string };
 
 function errorName(error: unknown): string {
   return error && typeof error === "object" && "name" in error ? String(error.name) : "";
@@ -51,7 +51,6 @@ function pickMessage(data: ApiMessage | null, fallback: string): string {
 export async function authenticateWithPasskey(): Promise<Result> {
   const options = await postJson<ApiMessage & {
     options?: PublicKeyCredentialRequestOptionsJSON;
-    mode?: "email" | "discoverable";
   }>("/api/auth/passkey/login/options", {});
   if (!options.ok || !options.data?.options) {
     return { ok: false, error: pickMessage(options.data, "ログインの準備に失敗しました。") };
@@ -66,7 +65,6 @@ export async function authenticateWithPasskey(): Promise<Result> {
 
   const verify = await postJson<ApiMessage & { user?: unknown }>("/api/auth/passkey/login/verify", {
     response: assertion,
-    mode: options.data.mode ?? "discoverable",
     challenge: options.data.options.challenge,
   });
   if (!verify.ok || !verify.data?.user) {
@@ -75,35 +73,13 @@ export async function authenticateWithPasskey(): Promise<Result> {
   return { ok: true };
 }
 
-/**
- * はじめての人：メールに6桁の確認コードを送る。
- * サーバーでメール送信が未設定なら needsCode: false（コードなしでそのままパスキーを作る）。
- */
-export async function sendSignupCode(
-  email: string,
-): Promise<{ ok: true; needsCode: boolean } | { ok: false; error: string }> {
-  const trimmed = email.trim();
-  if (!trimmed) return { ok: false, error: "メールアドレスを入力してください。" };
-  const result = await postJson<ApiMessage & { enabled?: boolean }>("/api/auth/email-code", { email: trimmed });
-  if (!result.ok) return { ok: false, error: pickMessage(result.data, "確認コードを送れませんでした。") };
-  return { ok: true, needsCode: result.data?.enabled === true };
-}
-
-/** はじめての人：メールアドレスでアカウントを作り、この端末にパスキーを保存する。 */
-export async function createAccountWithPasskey(email: string, code?: string): Promise<Result> {
-  const trimmed = email.trim();
-  if (!trimmed) return { ok: false, error: "メールアドレスを入力してください。" };
-
+/** はじめての人：メールなしでアカウントを作り、この端末にパスキーを保存する。 */
+export async function createAccountWithPasskey(): Promise<Result> {
   const options = await postJson<ApiMessage & {
     options?: PublicKeyCredentialCreationOptionsJSON;
-    legacyPassword?: boolean;
-  }>("/api/auth/passkey/register/options", { email: trimmed, code });
+  }>("/api/auth/passkey/register/options", {});
   if (!options.ok || !options.data?.options) {
-    return {
-      ok: false,
-      error: pickMessage(options.data, "パスキー作成の準備に失敗しました。"),
-      legacyPassword: Boolean(options.data?.legacyPassword),
-    };
+    return { ok: false, error: pickMessage(options.data, "パスキー作成の準備に失敗しました。") };
   }
 
   let attestation: RegistrationResponseJSON;
@@ -114,7 +90,7 @@ export async function createAccountWithPasskey(email: string, code?: string): Pr
   }
 
   const verify = await postJson<ApiMessage & { user?: unknown }>("/api/auth/passkey/register/verify", {
-    email: trimmed,
+    challenge: options.data.options.challenge,
     response: attestation,
   });
   if (!verify.ok || !verify.data?.user) {

@@ -82,3 +82,29 @@ export function isChallengeExpired(expiresAt: string, now = Date.now()): boolean
 }
 
 export { isValidEmail } from "@/lib/authShared";
+
+/** 登録の一時チャレンジを置く場所の名前（メールの代わり） */
+export const SIGNUP_CHALLENGE_KEY = "__signup__";
+export const DISCOVERABLE_CHALLENGE_KEY = "__discoverable__";
+
+/** ログイン中の人がパスキーを足すときのチャレンジの置き場所（アカウントごと） */
+export function accountChallengeKey(userId: string): string {
+  return `user:${userId}`;
+}
+
+/**
+ * パスワード管理（Google パスワードマネージャー・iCloud キーチェーン）に出る名前。
+ * メールは預からないので固定の名前＋内部IDの先頭4文字（複数作ったときの見分け用）。
+ */
+export function passkeyAccountName(userId: string): string {
+  return `10円ベル（${userId.slice(0, 4)}）`;
+}
+
+/** 回数制限用。Vercel では x-forwarded-for の先頭が利用者の IP。 */
+export function clientIpOf(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "local"
+  );
+}

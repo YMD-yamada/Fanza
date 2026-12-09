@@ -29,7 +29,8 @@ const BLOB_PATH = "fanza/users.json";
 
 type StoredUser = {
   id: string;
-  email: string;
+  /** 以前の登録で使ったメール。2026-12 以降の新規アカウントは持たない（空）。 */
+  email?: string;
   /** Optional legacy password hash (`salt:hash`). Passkey-only accounts omit this. */
   passwordHash?: string;
   createdAt: string;
@@ -50,16 +51,13 @@ type UserStoreShape = {
   sessions: StoredSession[];
   webauthnChallenges: WebAuthnChallengeRecord[];
   passwordResetTokens: PasswordResetToken[];
-  emailCodes: EmailCodeRecord[];
+  signupAttempts: SignupAttempt[];
 };
 
-/** はじめての登録で送る6桁の確認コード（ハッシュだけ保存） */
-type EmailCodeRecord = {
-  email: string;
-  codeHash: string;
-  expiresAt: string;
-  attempts: number;
-  sentAt: string;
+/** 新規登録の回数制限用（IP はハッシュだけ・1時間で消す） */
+type SignupAttempt = {
+  ipHash: string;
+  at: string;
 };
 
 type PasswordResetToken = {
@@ -71,6 +69,7 @@ type PasswordResetToken = {
 
 export type UserProfile = {
   id: string;
+  /** 以前メールで登録したアカウントだけ持つ。新しいアカウントは空文字。 */
   email: string;
   createdAt: string;
 };
@@ -80,7 +79,7 @@ const EMPTY_STORE: UserStoreShape = {
   sessions: [],
   webauthnChallenges: [],
   passwordResetTokens: [],
-  emailCodes: [],
+  signupAttempts: [],
 };
 let writeLock: Promise<void> = Promise.resolve();
 
@@ -113,7 +112,7 @@ function normalizeEmail(email: string): string {
 }
 
 function toProfile(user: StoredUser): UserProfile {
-  return { id: user.id, email: user.email, createdAt: user.createdAt };
+  return { id: user.id, email: user.email ?? "", createdAt: user.createdAt };
 }
 
 function sanitizePasskeys(input: unknown): StoredPasskey[] {
@@ -142,6 +141,7 @@ function normalizeStore(raw: Partial<UserStoreShape> | null | undefined): UserSt
   const users = Array.isArray(raw?.users)
     ? raw.users.map((user) => ({
         ...user,
+        email: typeof user.email === "string" && user.email ? user.email : undefined,
         passwordHash:
           typeof user.passwordHash === "string" && user.passwordHash.length > 0
             ? user.passwordHash
@@ -183,18 +183,12 @@ function normalizeStore(raw: Partial<UserStoreShape> | null | undefined): UserSt
           typeof item.expiresAt === "string",
       )
     : [];
-  const emailCodes = Array.isArray(raw?.emailCodes)
-    ? raw.emailCodes.filter(
-        (item) =>
-          item &&
-          typeof item.email === "string" &&
-          typeof item.codeHash === "string" &&
-          typeof item.expiresAt === "string" &&
-          typeof item.attempts === "number" &&
-          typeof item.sentAt === "string",
+  const signupAttempts = Array.isArray(raw?.signupAttempts)
+    ? raw.signupAttempts.filter(
+        (item) => item && typeof item.ipHash === "string" && typeof item.at === "string",
       )
     : [];
-  return { users, sessions, webauthnChallenges, passwordResetTokens, emailCodes };
+  return { users, sessions, webauthnChallenges, passwordResetTokens, signupAttempts };
 }
 
 async function ensureDataFile() {
@@ -293,7 +287,7 @@ export async function createStoredUser(
 ): Promise<CreateStoredUserResult> {
   const normalizedEmail = normalizeEmail(email);
   const store = await readStoreForUpdate();
-  if (store.users.some((u) => u.email === normalizedEmail)) {
+  if (store.users.some((u) => u.email && u.email === normalizedEmail)) {
     return { ok: false, reason: "email_taken" };
   }
 
@@ -311,20 +305,28 @@ export async function createStoredUser(
   return { ok: true, user: toProfile(user) };
 }
 
+export type CreatePasskeyUserResult =
+  | { ok: true; user: UserProfile }
+  | { ok: false; reason: "id_taken" };
+
+/** メールなしの新規アカウント。キーは登録時に作ったランダムな内部ID。 */
 export async function createPasskeyUser(params: {
   id: string;
-  email: string;
   passkey: StoredPasskey;
-}): Promise<CreateStoredUserResult> {
-  const normalizedEmail = normalizeEmail(params.email);
+}): Promise<CreatePasskeyUserResult> {
   const store = await readStoreForUpdate();
-  if (store.users.some((u) => u.email === normalizedEmail || u.id === params.id)) {
-    return { ok: false, reason: "email_taken" };
+  if (
+    store.users.some(
+      (u) =>
+        u.id === params.id ||
+        u.passkeys.some((p) => p.credentialId === params.passkey.credentialId),
+    )
+  ) {
+    return { ok: false, reason: "id_taken" };
   }
 
   const user: StoredUser = {
     id: params.id,
-    email: normalizedEmail,
     createdAt: new Date().toISOString(),
     favorites: [],
     favoriteTerms: [],
@@ -332,9 +334,6 @@ export async function createPasskeyUser(params: {
   };
   store.users.unshift(user);
   pruneChallenges(store);
-  store.webauthnChallenges = store.webauthnChallenges.filter(
-    (item) => item.email !== normalizedEmail,
-  );
   await writeStore(store);
   return { ok: true, user: toProfile(user) };
 }
@@ -345,6 +344,7 @@ export async function verifyUser(
 ): Promise<UserProfile | null> {
   const normalizedEmail = normalizeEmail(email);
   const store = await readStore();
+  if (!normalizedEmail) return null;
   const user = store.users.find((u) => u.email === normalizedEmail);
   if (!user?.passwordHash) return null;
 
@@ -355,10 +355,17 @@ export async function verifyUser(
   return actualHash === hashHex ? toProfile(user) : null;
 }
 
+/** 以前パスワードで登録した人の切り替え（/api/auth/login）でだけ使う。 */
 export async function findUserByEmail(email: string): Promise<StoredUser | null> {
   const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) return null;
   const store = await readStore();
   return store.users.find((u) => u.email === normalizedEmail) ?? null;
+}
+
+export async function findStoredUserById(userId: string): Promise<StoredUser | null> {
+  const store = await readStore();
+  return store.users.find((u) => u.id === userId) ?? null;
 }
 
 export async function findUserById(userId: string): Promise<UserProfile | null> {
@@ -629,73 +636,35 @@ export async function setUserFavoriteTerms(
   return true;
 }
 
-const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
-const EMAIL_CODE_MAX_ATTEMPTS = 5;
-const EMAIL_CODE_RESEND_MS = 30 * 1000;
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+/** 同じ回線から1時間に始められる新規登録の数 */
+const SIGNUP_MAX_PER_IP = Number(process.env.FANZA_SIGNUP_MAX_PER_IP ?? 10);
+/** サイト全体で1時間に始められる新規登録の数（ボットの大量登録で保存容量・費用が膨らまないように） */
+const SIGNUP_MAX_TOTAL = Number(process.env.FANZA_SIGNUP_MAX_PER_HOUR ?? 120);
 
-function pruneEmailCodes(store: UserStoreShape) {
-  const now = Date.now();
-  store.emailCodes = store.emailCodes.filter((item) => Date.parse(item.expiresAt) > now);
-}
-
-export type IssueEmailCodeResult = { ok: true; code: string } | { ok: false; reason: "too_soon" };
-
-/** 6桁の確認コードを作って保存する（同じメールの古いコードは置き換え） */
-export async function issueEmailCode(email: string): Promise<IssueEmailCodeResult> {
-  const normalized = normalizeEmail(email);
-  const store = await readStoreForUpdate();
-  pruneEmailCodes(store);
-  const previous = store.emailCodes.find((item) => item.email === normalized);
-  if (previous && Date.now() - Date.parse(previous.sentAt) < EMAIL_CODE_RESEND_MS) {
-    await writeStore(store);
-    return { ok: false, reason: "too_soon" };
-  }
-  const code = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, "0");
-  store.emailCodes = store.emailCodes.filter((item) => item.email !== normalized);
-  store.emailCodes.push({
-    email: normalized,
-    codeHash: hashToken(`${normalized}:${code}`),
-    expiresAt: new Date(Date.now() + EMAIL_CODE_TTL_MS).toISOString(),
-    attempts: 0,
-    sentAt: new Date().toISOString(),
-  });
-  await writeStore(store);
-  return { ok: true, code };
-}
-
-export type CheckEmailCodeResult = "ok" | "wrong" | "expired" | "locked";
+export type SignupChallengeResult = { ok: true } | { ok: false; reason: "ip_limit" | "busy" };
 
 /**
- * 確認コードを照合する。5回まちがえたら無効。
- * 合っていてもここでは消さない（パスキー作成を途中でやめても、同じコードでやり直せるように）。
- * 登録が終わったら clearEmailCode で消す。
+ * 新規登録のチャレンジを保存する。回数制限の確認と記録も同じ1回の書き込みで行う。
+ * IP はそのまま保存せずハッシュにし、1時間で消す。
  */
-export async function checkEmailCode(email: string, code: string): Promise<CheckEmailCodeResult> {
-  const normalized = normalizeEmail(email);
+export async function saveSignupChallenge(
+  record: WebAuthnChallengeRecord,
+  clientIp: string,
+): Promise<SignupChallengeResult> {
   const store = await readStoreForUpdate();
-  pruneEmailCodes(store);
-  const record = store.emailCodes.find((item) => item.email === normalized);
-  if (!record) {
-    await writeStore(store);
-    return "expired";
-  }
-  if (record.attempts >= EMAIL_CODE_MAX_ATTEMPTS) {
-    await writeStore(store);
-    return "locked";
-  }
-  if (record.codeHash !== hashToken(`${normalized}:${code.trim()}`)) {
-    record.attempts += 1;
-    await writeStore(store);
-    return record.attempts >= EMAIL_CODE_MAX_ATTEMPTS ? "locked" : "wrong";
-  }
-  await writeStore(store);
-  return "ok";
-}
+  const now = Date.now();
+  store.signupAttempts = store.signupAttempts.filter(
+    (item) => now - Date.parse(item.at) < SIGNUP_WINDOW_MS,
+  );
+  const ipHash = hashToken(`signup:${clientIp || "unknown"}`);
+  const fromIp = store.signupAttempts.filter((item) => item.ipHash === ipHash).length;
+  if (fromIp >= SIGNUP_MAX_PER_IP) return { ok: false, reason: "ip_limit" };
+  if (store.signupAttempts.length >= SIGNUP_MAX_TOTAL) return { ok: false, reason: "busy" };
 
-export async function clearEmailCode(email: string): Promise<void> {
-  const normalized = normalizeEmail(email);
-  const store = await readStoreForUpdate();
-  pruneEmailCodes(store);
-  store.emailCodes = store.emailCodes.filter((item) => item.email !== normalized);
+  store.signupAttempts.push({ ipHash, at: new Date(now).toISOString() });
+  pruneChallenges(store);
+  store.webauthnChallenges.push(record);
   await writeStore(store);
+  return { ok: true };
 }

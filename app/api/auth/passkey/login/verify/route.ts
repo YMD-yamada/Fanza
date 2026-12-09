@@ -5,7 +5,6 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 
 import { createUserSession, getCurrentUser } from "@/lib/auth";
-import { sanitizeEmail } from "@/lib/authShared";
 import {
   fromBase64Url,
   getRelyingPartyConfig,
@@ -13,7 +12,6 @@ import {
 } from "@/lib/passkey";
 import { isAccountSyncEnabled } from "@/lib/runtimeConfig";
 import {
-  consumeWebAuthnChallenge,
   consumeWebAuthnChallengeByValue,
   findUserByPasskeyId,
   updatePasskeyCounter,
@@ -28,9 +26,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = (await request.json().catch(() => null)) as {
-    email?: unknown;
     response?: AuthenticationResponseJSON;
-    mode?: "email" | "discoverable";
     challenge?: string;
   } | null;
 
@@ -38,17 +34,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "認証情報が不正です。" }, { status: 400 });
   }
 
-  const mode = body.mode === "discoverable" ? "discoverable" : "email";
-  const challenge =
-    mode === "discoverable"
-      ? await consumeWebAuthnChallengeByValue(
-          typeof body.challenge === "string" ? body.challenge : "",
-          "authentication",
-        )
-      : await consumeWebAuthnChallenge({
-          email: sanitizeEmail(body.email),
-          type: "authentication",
-        });
+  const challenge = await consumeWebAuthnChallengeByValue(
+    typeof body.challenge === "string" ? body.challenge : "",
+    "authentication",
+  );
 
   if (!challenge || isChallengeExpired(challenge.expiresAt)) {
     return NextResponse.json({ message: "認証セッションが期限切れです。もう一度お試しください。" }, { status: 400 });
@@ -56,10 +45,6 @@ export async function POST(request: NextRequest) {
 
   const matched = await findUserByPasskeyId(body.response.id);
   if (!matched) {
-    return NextResponse.json({ message: "パスキーが見つかりません。" }, { status: 401 });
-  }
-
-  if (mode === "email" && matched.email !== sanitizeEmail(body.email)) {
     return NextResponse.json({ message: "パスキーが見つかりません。" }, { status: 401 });
   }
 
@@ -98,7 +83,7 @@ export async function POST(request: NextRequest) {
     ok: true,
     user: {
       id: matched.id,
-      email: matched.email,
+      email: matched.email ?? "",
       createdAt: matched.createdAt,
     },
     message: "パスキーでログインしました。",
