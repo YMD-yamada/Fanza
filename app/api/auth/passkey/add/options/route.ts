@@ -2,9 +2,14 @@ import { generateRegistrationOptions } from "@simplewebauthn/server";
 import { NextRequest, NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
-import { challengeExpiresAt, getRelyingPartyConfig } from "@/lib/passkey";
+import {
+  accountChallengeKey,
+  challengeExpiresAt,
+  getRelyingPartyConfig,
+  passkeyAccountName,
+} from "@/lib/passkey";
 import { isAccountSyncEnabled } from "@/lib/runtimeConfig";
-import { findUserByEmail, saveWebAuthnChallenge } from "@/lib/userStore";
+import { findStoredUserById, saveWebAuthnChallenge } from "@/lib/userStore";
 
 export async function POST(request: NextRequest) {
   if (!isAccountSyncEnabled()) {
@@ -16,17 +21,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "ログインが必要です。" }, { status: 401 });
   }
 
-  const stored = await findUserByEmail(user.email);
+  const stored = await findStoredUserById(user.id);
   if (!stored) {
     return NextResponse.json({ message: "ユーザーが見つかりません。" }, { status: 404 });
   }
 
   const rp = getRelyingPartyConfig(request);
+  // 以前メールで登録した人はメールのまま、新しい人は固定の名前
+  const name = user.email || passkeyAccountName(user.id);
   const options = await generateRegistrationOptions({
     rpName: rp.rpName,
     rpID: rp.rpID,
-    userName: user.email,
-    userDisplayName: user.email,
+    userName: name,
+    userDisplayName: name,
     userID: new TextEncoder().encode(user.id),
     attestationType: "none",
     authenticatorSelection: {
@@ -42,7 +49,7 @@ export async function POST(request: NextRequest) {
   await saveWebAuthnChallenge({
     challenge: options.challenge,
     type: "registration",
-    email: user.email,
+    email: accountChallengeKey(user.id),
     userId: user.id,
     expiresAt: challengeExpiresAt(),
   });

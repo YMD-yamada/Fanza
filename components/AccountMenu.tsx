@@ -113,7 +113,7 @@ function LoggedInMenu({ user }: { user: SessionUser }) {
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        {user.email}
+        {user.email || "アカウント"}
       </button>
       {open ? (
         <div
@@ -137,7 +137,7 @@ function LoggedInMenu({ user }: { user: SessionUser }) {
             {hasPassword ? "パスキーを作る" : "この端末にパスキーを追加"}
           </button>
           <p className="mt-1 text-[10px] leading-4 text-neutral-500">
-            別のスマホやPCでも入りたいときは、その端末でログインしてからここで追加します。
+            別のスマホやPCでも入りたいときは、その端末でログインしてからここで追加します。機種変更しても同じ Google／Apple アカウントなら使えます。なくすと復旧できません。
           </p>
           <button
             type="button"

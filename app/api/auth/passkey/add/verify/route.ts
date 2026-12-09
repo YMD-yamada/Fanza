@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import {
+  accountChallengeKey,
   getRelyingPartyConfig,
   isChallengeExpired,
   toBase64Url,
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
   }
 
   const challenge = await consumeWebAuthnChallenge({
-    email: user.email,
+    email: accountChallengeKey(user.id),
     type: "registration",
   });
   if (!challenge || isChallengeExpired(challenge.expiresAt) || challenge.userId !== user.id) {

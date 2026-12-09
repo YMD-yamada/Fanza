@@ -5,16 +5,14 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 
 import { createUserSession, getCurrentUser } from "@/lib/auth";
-import { sanitizeEmail } from "@/lib/authShared";
 import {
   getRelyingPartyConfig,
   isChallengeExpired,
-  isValidEmail,
   toBase64Url,
   type StoredPasskey,
 } from "@/lib/passkey";
 import { isAccountSyncEnabled } from "@/lib/runtimeConfig";
-import { clearEmailCode, consumeWebAuthnChallenge, createPasskeyUser } from "@/lib/userStore";
+import { consumeWebAuthnChallengeByValue, createPasskeyUser } from "@/lib/userStore";
 
 export async function POST(request: NextRequest) {
   if (!isAccountSyncEnabled()) {
@@ -25,16 +23,17 @@ export async function POST(request: NextRequest) {
   }
 
   const body = (await request.json().catch(() => null)) as {
-    email?: unknown;
+    challenge?: unknown;
     response?: RegistrationResponseJSON;
   } | null;
-  const email = sanitizeEmail(body?.email);
-  if (!email || !isValidEmail(email) || !body?.response) {
+  const challengeValue = typeof body?.challenge === "string" ? body.challenge : "";
+  if (!challengeValue || !body?.response) {
     return NextResponse.json({ message: "登録情報が不正です。" }, { status: 400 });
   }
 
-  const challenge = await consumeWebAuthnChallenge({ email, type: "registration" });
-  if (!challenge || isChallengeExpired(challenge.expiresAt)) {
+  // チャレンジはサーバーが作ってランダムなので、値で探して1回だけ使う
+  const challenge = await consumeWebAuthnChallengeByValue(challengeValue, "registration");
+  if (!challenge || isChallengeExpired(challenge.expiresAt) || !challenge.userId) {
     return NextResponse.json({ message: "登録セッションが期限切れです。もう一度お試しください。" }, { status: 400 });
   }
 
@@ -73,14 +72,15 @@ export async function POST(request: NextRequest) {
 
   const created = await createPasskeyUser({
     id: challenge.userId,
-    email,
     passkey,
   });
   if (!created.ok) {
-    return NextResponse.json({ message: "このメールアドレスは既に登録されています。" }, { status: 409 });
+    return NextResponse.json(
+      { message: "このパスキーは登録済みです。「パスキーでログイン」を押してください。" },
+      { status: 409 },
+    );
   }
 
-  await clearEmailCode(email).catch(() => undefined);
   await createUserSession(created.user.id);
   return NextResponse.json({
     ok: true,
