@@ -119,6 +119,7 @@ export const ItemCard = memo(function ItemCard({ item, catalog, returnTo }: Item
             href={item.affiliateUrl}
             itemId={item.id}
             title={item.title}
+            sourceLabel={item.sourceLabel}
             className="rounded-lg bg-pink-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-pink-500"
           />
         </div>
