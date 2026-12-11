@@ -6,7 +6,7 @@ import { getDoujinFormats } from "@/lib/dmm-genre";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "同人・ボイス | よるナビ",
+  title: "同人・ボイス",
   description: "FANZA同人の漫画・CG・ボイス・ゲームを、形式ごとにすぐ探せます（R18）。",
 };
 

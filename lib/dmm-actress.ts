@@ -112,7 +112,7 @@ export async function searchActresses(query: ActressQuery): Promise<{ actresses:
       id: String(r.id ?? ""),
       name: str(r.name) ?? "",
       ruby: str(r.ruby),
-      imageUrl: str(image.large) ?? str(image.small),
+      imageUrl: (str(image.large) ?? str(image.small))?.replace(/^http:\/\//, "https://"),
       height: num(r.height),
       bust: num(r.bust),
       cup: str(r.cup),

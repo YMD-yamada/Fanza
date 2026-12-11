@@ -33,8 +33,12 @@ export async function GET(request: NextRequest) {
 
   try {
     if (names.length === 0) {
-      const res = await searchFanza({ keyword: "", page: 1, sort: "date", gteDate: ymd(today), catalog: "video" });
-      return NextResponse.json({ items: res.items, names: [] });
+      // ★が無いときは、全体の「これから発売」を3ページ分（約24作品）
+      const pages = await Promise.allSettled(
+        [1, 2, 3].map((page) => searchFanza({ keyword: "", page, sort: "date", gteDate: ymd(today), catalog: "video" })),
+      );
+      const items = pages.flatMap((p) => (p.status === "fulfilled" ? p.value.items : []));
+      return NextResponse.json({ items, names: [] });
     }
 
     const settled = await Promise.allSettled(
