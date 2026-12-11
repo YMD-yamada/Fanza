@@ -22,7 +22,7 @@ export function ShareSearchLink() {
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({
-          title: "Fanza Search Navigator",
+          title: "よるナビ",
           url,
         });
         setStatus("shared");

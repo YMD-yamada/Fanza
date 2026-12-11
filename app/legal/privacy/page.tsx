@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "プライバシーポリシー",
-  description: "Fanza Search Navigator のプライバシーポリシー。年齢確認・任意アカウント・お気に入り同期の取り扱い。",
+  description: "よるナビ のプライバシーポリシー。年齢確認・任意アカウント・お気に入り同期の取り扱い。",
 };
 
 export default function PrivacyPage() {

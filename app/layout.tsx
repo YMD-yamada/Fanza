@@ -25,7 +25,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME} | FANZA作品検索`,
+    default: `${SITE_NAME} | FANZA・DUGA作品検索`,
     template: `%s | ${SITE_NAME}`,
   },
   description: DEFAULT_DESCRIPTION,
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     rating: "adult",
   },
   openGraph: {
-    title: `${SITE_NAME} | FANZA作品検索`,
+    title: `${SITE_NAME} | FANZA・DUGA作品検索`,
     description: DEFAULT_DESCRIPTION,
     type: "website",
     locale: "ja_JP",
@@ -80,7 +80,7 @@ export default async function RootLayout({
         <header className="sticky top-0 z-30 border-b border-neutral-800/80 bg-neutral-950/80 backdrop-blur-md">
           <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 py-3">
             <Link href="/" className="whitespace-nowrap text-sm font-bold tracking-tight sm:text-base">
-              Fanza Search
+              よるナビ
             </Link>
             <nav className="flex items-center gap-3 whitespace-nowrap text-xs text-neutral-400 sm:gap-4">
               <Link href="/sale" className="text-amber-400 transition-colors hover:text-amber-300">

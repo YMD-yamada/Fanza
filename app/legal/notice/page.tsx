@@ -17,7 +17,7 @@ export default function NoticePage() {
       </p>
       <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3">
         <dt className="text-neutral-500">サービス名</dt>
-        <dd>Fanza Search Navigator（第三者製の検索ビューア）</dd>
+        <dd>よるナビ（第三者製の検索ビューア）</dd>
         <dt className="text-neutral-500">販売者</dt>
         <dd>本サイトでは販売しません。販売・配信は FANZA／DUGA／各権利者です。</dd>
         <dt className="text-neutral-500">広告</dt>

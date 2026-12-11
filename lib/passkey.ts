@@ -56,7 +56,7 @@ export function getRelyingPartyConfig(request: Request): RelyingPartyConfig {
 
   return {
     rpID: new URL(requestOrigin).hostname,
-    rpName: "Fanza Search Navigator",
+    rpName: "よるナビ",
     origin: requestOrigin,
     origins,
   };
