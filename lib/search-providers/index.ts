@@ -1,16 +1,18 @@
 import type { SearchProvider } from "@/lib/search-providers/types";
+import { dugaProvider } from "@/lib/search-providers/duga-provider";
 import { fanzaProvider } from "@/lib/search-providers/fanza-provider";
 
 /**
- * FANZA（DMM ItemList）専用。このアプリは追加の外部検索プロバイダを登録しません。
+ * FANZA（DMM ItemList）と DUGA（APEX ウェブサービス）。
+ * DUGA は DUGA_APP_ID と DUGA_AGENT_ID が入っているときだけ使う。
  */
-const ALL_PROVIDERS: SearchProvider[] = [fanzaProvider];
+const ALL_PROVIDERS: SearchProvider[] = [fanzaProvider, dugaProvider];
 
 export function getRegisteredSourceIds(): string[] {
   return ALL_PROVIDERS.map((p) => p.id);
 }
 
-/** True when `source` is a registered provider id（本アプリでは fanza のみ）。 */
+/** True when `source` is a registered provider id. */
 export function isProviderSourceId(value: string | null | undefined): boolean {
   return Boolean(value && ALL_PROVIDERS.some((p) => p.id === value));
 }
