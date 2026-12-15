@@ -45,11 +45,55 @@ const pricePresets = [
 ] as const;
 
 const videoQuickKeywordGroups = [
-  { label: "体型・バスト", keywords: ["巨乳", "美乳", "爆乳", "貧乳・微乳", "スレンダー", "ぽっちゃり", "長身", "ミニ系"] },
-  { label: "タイプ", keywords: ["人妻", "熟女", "素人", "女子大生", "OL", "ギャル", "お姉さん", "痴女", "女教師"] },
-  { label: "プレイ・シチュエーション", keywords: ["中出し", "顔射", "ナンパ", "3P・4P", "潮吹き", "イラマチオ", "寝取り・寝取られ", "逆ナンパ", "露出"] },
-  { label: "ジャンル・その他", keywords: ["企画", "コスプレ", "VR", "4K", "デビュー作品", "独占配信", "ハイビジョン", "アイドル・芸能人"] },
+  { label: "体型・バスト", keywords: ["巨乳", "美乳", "爆乳", "貧乳・微乳", "スレンダー", "ぽっちゃり", "長身", "ミニ系", "美脚", "美尻"] },
+  { label: "タイプ", keywords: ["人妻", "熟女", "素人", "女子大生", "OL", "ギャル", "お姉さん", "痴女", "女教師", "美少女", "若妻"] },
+  { label: "見た目", keywords: ["黒髪", "ショートカット", "色白", "日焼け", "メガネ", "ハーフ", "パイパン"] },
+  { label: "服装・コスプレ", keywords: ["コスプレ", "水着", "ランジェリー", "ナース", "メイド", "バニーガール", "着物・浴衣", "スーツ"] },
+  { label: "プレイ・シチュエーション", keywords: ["中出し", "顔射", "ナンパ", "3P・4P", "潮吹き", "イラマチオ", "寝取り・寝取られ", "逆ナンパ", "露出", "主観", "ハメ撮り"] },
+  { label: "場所", keywords: ["温泉", "オフィス", "車内", "ホテル", "野外"] },
+  { label: "作品の形", keywords: ["単体作品", "企画", "ベスト・総集編", "4時間以上作品", "ドラマ", "ドキュメンタリー", "デビュー作品", "独占配信"] },
+  { label: "画質・形式", keywords: ["VR", "4K", "ハイビジョン", "アイドル・芸能人"] },
 ] as const;
+
+const reviewPresets = [
+  { label: "すべて", value: "" },
+  { label: "★3以上", value: "3" },
+  { label: "★4以上", value: "4" },
+  { label: "★4.5以上", value: "4.5" },
+] as const;
+
+const PANEL_KEY = "fanza_search_panels_v1";
+
+type PanelState = { filters: boolean; keywords: boolean };
+
+function loadPanels(): PanelState {
+  if (typeof window === "undefined") return { filters: false, keywords: false };
+  try {
+    const v = JSON.parse(localStorage.getItem(PANEL_KEY) ?? "{}") as Partial<PanelState>;
+    return { filters: Boolean(v.filters), keywords: Boolean(v.keywords) };
+  } catch {
+    return { filters: false, keywords: false };
+  }
+}
+
+function ToggleButton({ open, label, count, onClick }: { open: boolean; label: string; count: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+        open || count > 0
+          ? "border-sky-500/60 bg-sky-500/10 text-sky-200"
+          : "border-neutral-700 text-neutral-300 hover:border-neutral-500"
+      }`}
+    >
+      {label}
+      {count > 0 ? <span className="rounded-full bg-sky-600 px-1.5 text-[10px] text-white">{count}</span> : null}
+      <span aria-hidden className={`transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+    </button>
+  );
+}
 
 const doujinQuickKeywordGroups = [
   { label: "形式・媒体", keywords: ["同人誌", "同人ゲーム", "CG集", "ボイス", "ASMR", "マンガ"] },
@@ -189,6 +233,8 @@ export function SearchBar() {
   const [priceMax, setPriceMax] = useState(sp.get("price_max") ?? "");
   const [activePriceIdx, setActivePriceIdx] = useState(() => Math.max(0, matchPricePreset(sp.get("price_min") ?? "", sp.get("price_max") ?? "")));
   const [hasVideo, setHasVideo] = useState(sp.get("has_video") === "1");
+  const [minReview, setMinReview] = useState(sp.get("min_review") ?? "");
+  const [panels, setPanels] = useState<PanelState>(loadPanels);
   const { people: favPeople, keywords: favKeywords } = useFavoriteTerms();
 
   const currentQuery = useMemo(() => buildQuery(selectedChips, freeText), [selectedChips, freeText]);
@@ -203,7 +249,7 @@ export function SearchBar() {
           ? "商品名・型番などで検索"
           : "作品名・女優名で検索";
 
-  const navigate = useCallback((overrides: { q?: string; sort?: string; gte?: string; pMin?: string; pMax?: string; video?: boolean; }) => {
+  const navigate = useCallback((overrides: { q?: string; sort?: string; gte?: string; pMin?: string; pMax?: string; video?: boolean; review?: string; }) => {
     const q = (overrides.q ?? currentQuery).trim();
     if (!q) {
       router.push(catalogSpec.id === "video" ? "/" : `/?cat=${catalogSpec.id}`);
@@ -215,6 +261,7 @@ export function SearchBar() {
     const pmn = overrides.pMin ?? priceMin;
     const pmx = overrides.pMax ?? priceMax;
     const hv = overrides.video ?? hasVideo;
+    const rv = overrides.review ?? minReview;
 
     const params = new URLSearchParams();
     params.set("cat", catalogSpec.id);
@@ -224,9 +271,10 @@ export function SearchBar() {
     if (pmn) params.set("price_min", pmn);
     if (pmx) params.set("price_max", pmx);
     if (hv) params.set("has_video", "1");
+    if (rv) params.set("min_review", rv);
     router.push(`/?${params.toString()}`);
     rememberRecentQuery({ q, cat: catalogSpec.id });
-  }, [catalogSpec.id, currentQuery, sort, gteDate, priceMin, priceMax, hasVideo, router]);
+  }, [catalogSpec.id, currentQuery, sort, gteDate, priceMin, priceMax, hasVideo, minReview, router]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -278,6 +326,24 @@ export function SearchBar() {
     if (currentQuery.trim()) navigate({ video: next });
   };
 
+  const pickReview = (idx: number) => {
+    const value = reviewPresets[idx].value;
+    setMinReview(value);
+    if (currentQuery.trim()) navigate({ review: value });
+  };
+
+  const togglePanel = (key: keyof PanelState) => {
+    setPanels((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(PANEL_KEY, JSON.stringify(next));
+      } catch {
+        // 保存できなくても開け閉めはできる
+      }
+      return next;
+    });
+  };
+
   const toggleChip = (kw: string) => {
     const next = new Set(selectedChips);
     if (next.has(kw)) next.delete(kw);
@@ -301,6 +367,10 @@ export function SearchBar() {
   };
 
   const sortIdx = sortOptions.findIndex((o) => o.value === sort);
+  const reviewIdx = Math.max(0, reviewPresets.findIndex((r) => r.value === minReview));
+  const filterCount =
+    (gteDate ? 1 : 0) + (priceMin || priceMax ? 1 : 0) + (hasVideo ? 1 : 0) + (minReview ? 1 : 0);
+  const keywordCount = [...selectedChips].filter((kw) => quickKeywordGroups.some((g) => (g.keywords as readonly string[]).includes(kw))).length;
 
   return (
     <div className="space-y-4">
@@ -318,13 +388,21 @@ export function SearchBar() {
       </form>
 
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[10px] text-neutral-600">フォーカスが他にないとき <kbd className="rounded border border-neutral-600 bg-neutral-900 px-1 font-mono text-[10px]">/</kbd> で検索欄へ。</p>
+        <p className="hidden text-[10px] text-neutral-600 sm:block">フォーカスが他にないとき <kbd className="rounded border border-neutral-600 bg-neutral-900 px-1 font-mono text-[10px]">/</kbd> で検索欄へ。</p>
         <ShareSearchLink />
       </div>
 
       <PillRow label="並び替え" options={sortOptions} activeIdx={sortIdx} color="sky" onPick={pickSort} />
+      <div className="flex flex-wrap gap-2">
+        <ToggleButton open={panels.filters} label="絞り込み" count={filterCount} onClick={() => togglePanel("filters")} />
+        <ToggleButton open={panels.keywords} label="キーワードで選ぶ" count={keywordCount} onClick={() => togglePanel("keywords")} />
+      </div>
+
+      {panels.filters && (
+      <div className="space-y-3 rounded-xl border border-neutral-800 bg-neutral-900/50 p-3">
       <PillRow label="公開時期" options={datePresets} activeIdx={activeDateIdx} color="violet" onPick={pickDate} />
       <PillRow label="価格帯" options={pricePresets} activeIdx={activePriceIdx} color="emerald" onPick={pickPrice} />
+      <PillRow label="評価" options={reviewPresets} activeIdx={reviewIdx} color="amber" onPick={pickReview} />
 
       {catalogSpec.supportsSampleVideo && (
         <div className="space-y-1.5">
@@ -334,6 +412,8 @@ export function SearchBar() {
             <button type="button" onClick={() => { if (!hasVideo) toggleVideo(); }} className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${hasVideo ? "bg-amber-600 text-white" : "bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-200"}`}>動画ありのみ</button>
           </div>
         </div>
+      )}
+      </div>
       )}
 
       <div className="space-y-3">
@@ -389,10 +469,18 @@ export function SearchBar() {
           </div>
         )}
 
-        <span className="text-[11px] font-medium tracking-wide text-neutral-500">クイック検索（複数選択可）</span>
-        {quickKeywordGroups.map((group) => (
-          <div key={group.label} className="space-y-1">
-            <span className="text-[10px] text-neutral-600">{group.label}</span>
+        {panels.keywords && (
+        <div className="space-y-1 rounded-xl border border-neutral-800 bg-neutral-900/50 p-3">
+        <span className="text-[11px] font-medium tracking-wide text-neutral-500">キーワード（複数選択可・見出しを押すと開きます）</span>
+        {quickKeywordGroups.map((group, gi) => {
+          const picked = group.keywords.filter((kw) => selectedChips.has(kw)).length;
+          return (
+          <details key={group.label} open={gi === 0 || picked > 0} className="group rounded-lg py-1">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 text-xs text-neutral-400 hover:text-neutral-200">
+              <span aria-hidden className="text-[10px] transition-transform group-open:rotate-90">▶</span>
+              {group.label}
+              {picked > 0 ? <span className="rounded-full bg-pink-600/70 px-1.5 text-[10px] text-white">{picked}</span> : null}
+            </summary>
             <div className="flex flex-wrap gap-1.5">
               {group.keywords.map((kw) => (
                 <span key={kw} className="inline-flex items-center gap-0.5">
@@ -411,8 +499,11 @@ export function SearchBar() {
                 </span>
               ))}
             </div>
-          </div>
-        ))}
+          </details>
+          );
+        })}
+        </div>
+        )}
       </div>
     </div>
   );

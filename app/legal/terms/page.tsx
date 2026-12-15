@@ -2,25 +2,30 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "利用規約",
-  description: "Fanza Search Navigator の利用規約。18歳未満利用不可。広告を含みます。販売者はFANZAです。",
+  description: "よるナビ の利用規約。18歳未満利用不可。広告を含みます。販売者はFANZAです。",
 };
 
 export default function TermsPage() {
   return (
     <div className="space-y-4 text-sm leading-7 text-neutral-200">
       <h1 className="text-2xl font-bold">利用規約</h1>
-      <p>最終更新: 2026-08-15</p>
+      <p>最終更新: 2026-12-16</p>
       <p>
-        本サービス（Fanza Search Navigator）は、18歳以上の方のみ利用できます。18歳未満の利用は禁止します。
+        本サービス（よるナビ）は、18歳以上の方のみ利用できます。18歳未満の利用は禁止します。
         利用者は、入場時に18歳以上であることおよび本規約への同意を自己申告します。
       </p>
       <p>
-        本サービスはFANZA（DMM.com）公式サイト・公式アプリではありません。DMMアフィリエイト
-        Webサービス（ItemList API）から取得した公開メタデータを表示する検索ビューアです。
+        本サービスはFANZA（DMM.com）・DUGA・ソクミルの公式サイト・公式アプリではありません。DMMアフィリエイト
+        Webサービス（ItemList API）、DUGAウェブサービスおよびソクミルアフィリエイトWEBサービスから取得した公開メタデータを表示する検索ビューアです。
         動画・画像・電子書籍その他のコンテンツファイルを当サイトがホスティング・配布することはありません。
       </p>
       <p>
-        作品の販売・配信・決済はFANZAおよび各権利者が行います。当サイトは売買契約の当事者ではありません。
+        素人チェッカーは、FANZA Webサービス API が返す公式の出演者表記だけを突き合わせて表示します。
+        表記がない作品の出演者を推測・特定するものではありません。写真・動画からの文字読み取りには
+        第三者のオープンソース Tesseract.js（Apache License 2.0、jsDelivr 経由で配信）を使用しており、読み取り結果の正確さは保証しません。
+      </p>
+      <p>
+        作品の販売・配信・決済はFANZA・DUGA・ソクミルおよび各権利者が行います。当サイトは売買契約の当事者ではありません。
         価格・在庫・配信可否・年齢確認・購入条件は遷移先の公式ページが優先します。
       </p>
       <p>

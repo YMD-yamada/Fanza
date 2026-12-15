@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { AccountMenu } from "@/components/AccountMenu";
 import { ApiCredit } from "@/components/ApiCredit";
+import { AppTabs } from "@/components/AppTabs";
 import { AgeGate } from "@/components/AgeGate";
 import { GrowthFooter } from "@/components/GrowthFooter";
 import { PrivateModeToggle } from "@/components/PrivateModeToggle";
@@ -25,7 +26,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME} | FANZA作品検索`,
+    default: `${SITE_NAME} | FANZA・DUGA作品検索`,
     template: `%s | ${SITE_NAME}`,
   },
   description: DEFAULT_DESCRIPTION,
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
     rating: "adult",
   },
   openGraph: {
-    title: `${SITE_NAME} | FANZA作品検索`,
+    title: `${SITE_NAME} | FANZA・DUGA作品検索`,
     description: DEFAULT_DESCRIPTION,
     type: "website",
     locale: "ja_JP",
@@ -80,15 +81,9 @@ export default async function RootLayout({
         <header className="sticky top-0 z-30 border-b border-neutral-800/80 bg-neutral-950/80 backdrop-blur-md">
           <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 py-3">
             <Link href="/" className="whitespace-nowrap text-sm font-bold tracking-tight sm:text-base">
-              Fanza Search
+              よるナビ
             </Link>
             <nav className="flex items-center gap-3 whitespace-nowrap text-xs text-neutral-400 sm:gap-4">
-              <Link href="/sale" className="text-amber-400 transition-colors hover:text-amber-300">
-                10円ベル
-              </Link>
-              <Link href="/shirouto" className="text-pink-400 transition-colors hover:text-pink-300">
-                素人チェッカー
-              </Link>
               <Link href="/legal/terms" className="hidden transition-colors hover:text-white sm:inline">
                 利用規約
               </Link>
@@ -101,6 +96,7 @@ export default async function RootLayout({
               <AccountMenu />
             </nav>
           </div>
+          <AppTabs />
         </header>
         <div className="border-b border-red-700/30 bg-red-950/40 px-4 py-2 text-center text-xs text-red-200">
           R18: 18歳未満は利用できません。表示には広告を含みます。

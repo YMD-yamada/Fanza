@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 
 import { type CatalogSpec, getCatalog } from "@/lib/catalogs";
 
-export const SITE_NAME = "Fanza Search Navigator";
+export const SITE_NAME = "よるナビ";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://fanza-nine.vercel.app").replace(
   /\/$/,
   "",
 );
 
 export const DEFAULT_DESCRIPTION =
-  "FANZA作品を広告表示つきで検索・比較できるR18ナビ（18歳未満利用不可）。人気・新着から探せ、出演・価格を並べて公式購入ページへ進めます。";
+  "FANZA・DUGAの作品を広告表示つきで検索・比較できるR18ナビ（18歳未満利用不可）。人気・新着から探せ、出演・価格を並べて公式購入ページへ進めます。";
 
 export function siteUrl(): string {
   return SITE_URL;
@@ -43,7 +43,7 @@ export function homeMetadata(params: { q?: string; cat?: string; view?: string }
       : view === "rank"
         ? `${catalog.shortLabel}の人気作品 | ${SITE_NAME}`
         : catalog.id === "video"
-          ? `${SITE_NAME} | FANZA作品検索`
+          ? `${SITE_NAME} | FANZA・DUGA作品検索`
           : `${catalog.label}を検索 | ${SITE_NAME}`;
   const description = q
     ? `「${q}」の${catalog.label}検索結果（R18）。FANZA公式購入ページへの案内を含みます。`

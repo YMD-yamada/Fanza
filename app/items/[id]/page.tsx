@@ -226,7 +226,7 @@ export default async function ItemDetailPage({ params, searchParams }: ItemDetai
             )}
           </dl>
 
-          <AffiliateButton href={item.affiliateUrl} itemId={item.id} title={item.title} />
+          <AffiliateButton href={item.affiliateUrl} itemId={item.id} title={item.title} sourceLabel={item.sourceLabel} />
         </div>
       </section>
 

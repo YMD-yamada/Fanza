@@ -25,6 +25,7 @@ type Props = {
   priceMin: number;
   priceMax: number;
   hasVideo: boolean;
+  minReview?: number;
   initialItems: NormalizedItem[];
   totalCount: number;
   hasNext: boolean;
@@ -40,10 +41,10 @@ export function SearchResultsInfinite({
   priceMin,
   priceMax,
   hasVideo,
+  minReview = 0,
   initialItems,
   totalCount,
   hasNext,
-  mode,
   warnings,
 }: Props) {
   const [items, setItems] = useState(initialItems);
@@ -51,7 +52,6 @@ export function SearchResultsInfinite({
   const [apiHasNext, setApiHasNext] = useState(hasNext);
   const [lastApiPage, setLastApiPage] = useState(1);
   const [activeSource, setActiveSource] = useState<SourceId | "all">("all");
-  const [responseMode, setResponseMode] = useState<SearchMode>(mode ?? "unified");
   const [apiWarnings, setApiWarnings] = useState<SearchWarning[]>(warnings ?? []);
   const seenIds = useRef(new Set(initialItems.map((i) => `${i.source}:${i.id}`)));
   const busy = useRef(false);
@@ -79,6 +79,7 @@ export function SearchResultsInfinite({
         priceMin,
         priceMax,
         hasVideo,
+        minReview,
       });
 
       setItems((prev) => {
@@ -93,7 +94,6 @@ export function SearchResultsInfinite({
       });
       setLastApiPage(data.page);
       setApiHasNext(data.hasNext);
-      setResponseMode(data.mode ?? "unified");
       setApiWarnings(data.warnings ?? []);
     } finally {
       busy.current = false;
@@ -110,6 +110,7 @@ export function SearchResultsInfinite({
     priceMin,
     priceMax,
     hasVideo,
+    minReview,
   ]);
 
   useEffect(() => {
@@ -142,9 +143,8 @@ export function SearchResultsInfinite({
     return map;
   }, [items]);
 
-  const showSourceTabs =
-    responseMode === "source_tabs" &&
-    (Object.keys(sourceCounts).length > 1 || apiWarnings.length > 0);
+  // 提供元が2つ以上（FANZA と DUGA など）あるときは、いつでも切り替えボタンを出す
+  const showSourceTabs = Object.keys(sourceCounts).length > 1 || apiWarnings.length > 0;
 
   const displayItems = activeSource === "all"
     ? items
@@ -173,9 +173,6 @@ export function SearchResultsInfinite({
         <span className="text-xs text-neutral-600">
           （下端までスクロールで続きを読み込み）
         </span>
-        {showSourceTabs && (
-          <span className="text-xs text-amber-300">（速度優先モード: 提供元切替）</span>
-        )}
       </div>
       {showSourceTabs && (
         <div className="flex flex-wrap gap-2">

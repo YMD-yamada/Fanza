@@ -43,13 +43,15 @@ export function ShiroutoForm({ initial }: { initial: string }) {
   const [busy, setBusy] = useState("");
   const [notes, setNotes] = useState<Note[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
 
   function addLines(values: string[]) {
     if (values.length === 0) return;
     setText((prev) => splitQueries([prev, ...values].join("\n"), MAX_LINES).join("\n"));
   }
 
-  async function onFiles(list: FileList | null) {
+  async function onFiles(list: FileList | File[] | null) {
     if (!list || list.length === 0) return;
     const files = [...list].slice(0, MAX_FILES);
     const result: Note[] = [];
@@ -88,6 +90,7 @@ export function ShiroutoForm({ initial }: { initial: string }) {
       await worker?.terminate();
       setBusy("");
       if (fileRef.current) fileRef.current.value = "";
+      if (cameraRef.current) cameraRef.current.value = "";
     }
     setNotes(result);
     addLines(result.flatMap((r) => r.found));
@@ -101,31 +104,77 @@ export function ShiroutoForm({ initial }: { initial: string }) {
         name="q"
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
+          if (files.length > 0) {
+            e.preventDefault();
+            void onFiles(files);
+          }
+        }}
         rows={Math.min(Math.max(text.split("\n").length + 1, 3), MAX_LINES)}
         maxLength={3000}
         placeholder={"FANZAのURL・品番・作品名（1行に1つ、10件まで）\n例: SDMU-123"}
         className="min-w-0 rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-pink-500 focus:outline-none"
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="cursor-pointer rounded-xl border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:border-pink-500">
-          写真・動画から読み取る
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*,video/*"
-            multiple
-            className="hidden"
-            onChange={(e) => void onFiles(e.target.files)}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={Boolean(busy) || count === 0}
-          className="ml-auto rounded-xl bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-500 disabled:opacity-50"
-        >
-          {count > 1 ? `${Math.min(count, MAX_LINES)}件を調べる` : "調べる"}
-        </button>
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void onFiles(e.dataTransfer.files);
+        }}
+        className={`flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-3 py-4 text-center transition-colors ${
+          dragging ? "border-pink-400 bg-pink-500/10" : "border-neutral-700 bg-neutral-900/50"
+        }`}
+      >
+        <p className="text-sm text-neutral-200">📎 写真・動画から品番を読み取る</p>
+        <p className="text-[11px] text-neutral-500">ここにドラッグ、または上の入力欄に画像を貼り付けてもOK。まとめて20件まで</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={Boolean(busy)}
+            className="rounded-xl bg-neutral-800 px-4 py-2.5 text-sm font-semibold text-neutral-100 hover:bg-neutral-700 disabled:opacity-50"
+          >
+            🖼 写真・動画を選ぶ
+          </button>
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            disabled={Boolean(busy)}
+            className="rounded-xl bg-neutral-800 px-4 py-2.5 text-sm font-semibold text-neutral-100 hover:bg-neutral-700 disabled:opacity-50"
+          >
+            📷 カメラで撮る
+          </button>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          className="hidden"
+          onChange={(e) => void onFiles(e.target.files)}
+        />
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => void onFiles(e.target.files)}
+        />
       </div>
+      <button
+        type="submit"
+        disabled={Boolean(busy) || count === 0}
+        className="rounded-xl bg-pink-600 px-4 py-3 text-sm font-semibold text-white hover:bg-pink-500 disabled:opacity-50"
+      >
+        {count > 1 ? `${Math.min(count, MAX_LINES)}件を調べる` : "調べる"}
+      </button>
       {count > MAX_LINES ? <p className="text-xs text-amber-300">一度に調べられるのは10件までです。11件目からは外れます。</p> : null}
       {busy ? <p className="text-xs text-pink-300">{busy}</p> : null}
       {notes.length > 0 ? (
