@@ -31,6 +31,7 @@ type HomeProps = {
     price_min?: string;
     price_max?: string;
     has_video?: string;
+    min_review?: string;
     cat?: string;
     debug?: string;
     view?: string;
@@ -63,6 +64,7 @@ export default async function Home({ searchParams }: HomeProps) {
   const pMin = Number(params.price_min ?? "") || 0;
   const pMax = Number(params.price_max ?? "") || 0;
   const hasVideo = params.has_video === "1";
+  const minReview = Math.min(Math.max(Number(params.min_review ?? "") || 0, 0), 5);
   const catalog = getCatalog(params.cat).id;
   const debug = params.debug === "1";
   const buildVersion = (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7);
@@ -89,6 +91,7 @@ export default async function Home({ searchParams }: HomeProps) {
     priceMin: pMin,
     priceMax: pMax,
     hasVideo,
+    minReview,
   };
 
   const filteredItems = raw != null ? filterNormalizedItems(raw.items, clientFilters) : [];
@@ -99,6 +102,7 @@ export default async function Home({ searchParams }: HomeProps) {
     badges.push({ label: badgePriceRangeJa(pMin, pMax), cls: "bg-emerald-500/15 text-emerald-300" });
   }
   if (hasVideo) badges.push({ label: BADGE_HAS_SAMPLE_VIDEO_LABEL, cls: "bg-amber-500/15 text-amber-300" });
+  if (minReview > 0) badges.push({ label: `評価${minReview}以上`, cls: "bg-yellow-500/15 text-yellow-300" });
 
   const tabParams = {
     q,
@@ -109,7 +113,7 @@ export default async function Home({ searchParams }: HomeProps) {
     has_video: hasVideo ? "1" : undefined,
   };
 
-  const infiniteKey = `${catalog}|${q}|${sort}|${view ?? ""}|${gteDate}|${pMin}|${pMax}|${hasVideo ? "1" : "0"}`;
+  const infiniteKey = `${catalog}|${q}|${sort}|${view ?? ""}|${gteDate}|${pMin}|${pMax}|${hasVideo ? "1" : "0"}|${minReview}`;
   const listHeading = q
     ? null
     : view === "new"
@@ -181,6 +185,7 @@ export default async function Home({ searchParams }: HomeProps) {
               priceMin={pMin}
               priceMax={pMax}
               hasVideo={hasVideo}
+              minReview={minReview}
               initialItems={filteredItems}
               totalCount={raw.totalCount}
               hasNext={raw.hasNext}

@@ -4,6 +4,8 @@ export type ClientItemFilters = {
   priceMin: number;
   priceMax: number;
   hasVideo: boolean;
+  /** 評価の下限（0 なら絞らない） */
+  minReview?: number;
 };
 
 export function filterNormalizedItems(
@@ -12,6 +14,9 @@ export function filterNormalizedItems(
 ): NormalizedItem[] {
   return items.filter((item) => {
     if (f.hasVideo && !item.sampleVideoUrl) return false;
+    if (f.minReview && f.minReview > 0 && (item.reviewAverage == null || item.reviewAverage < f.minReview)) {
+      return false;
+    }
     if (f.priceMax > 0 && (item.priceMin == null || item.priceMin > f.priceMax)) {
       return false;
     }
