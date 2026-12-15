@@ -111,6 +111,7 @@ const KIND_LABEL: Record<CreditSource, string> = {
   "same-code": "同じ品番の別ページに表記",
   "same-title": "同じメーカー・同じ作品名の別ページに表記",
   "duga-title": "DUGA の同じ作品に表記",
+  compilation: "同じメーカー・シリーズの総集編／ベスト盤に表記（候補）",
   "same-nickname": "同じメーカーで同じ呼び名の作品に表記（候補）",
 };
 
@@ -249,6 +250,23 @@ function Result({ result }: { result: CheckResult }) {
               ))}
             </section>
           ) : null}
+          {result.compilations?.length ? (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-semibold text-neutral-200">
+                同じシリーズの総集編・ベスト盤（{result.target.seriesName ?? "同じシリーズ"}・{result.compilations.length}本）
+              </h2>
+              <p className="text-xs text-neutral-500">
+                この作品が収録されているかは公式情報からは分かりません。出演者名と写真を見比べる手がかりにどうぞ。
+              </p>
+              {result.compilations.map((it) => (
+                <ItemRow
+                  key={`${it.floorCode}:${it.contentId}`}
+                  item={it}
+                  note={`出演: ${it.actresses.slice(0, 8).map((a) => a.name).join("、")}${it.actresses.length > 8 ? ` ほか${it.actresses.length - 8}人` : ""}`}
+                />
+              ))}
+            </section>
+          ) : null}
           {relatedOthers.length > 0 ? (
             <section className="flex flex-col gap-2">
               <h2 className="text-sm font-semibold text-neutral-300">突き合わせた別のページ</h2>
@@ -315,7 +333,7 @@ export default async function ShiroutoPage({ searchParams }: Props) {
         <h2 className="mb-1 text-sm font-semibold text-neutral-300">しくみ</h2>
         <p>
           FANZAが公開している作品情報（公式API）の「出演者」欄だけを見ています。その作品のページ、同じ品番の別の売り場、
-          同じメーカー・同じ作品名の別ページ（DUGA も）の順に確かめます。さらに、タイトルの呼び名（「ココ（25）」など）が
+          同じメーカー・同じ作品名の別ページ（DUGA も）、同じメーカー・シリーズの総集編やベスト盤の順に確かめます。さらに、タイトルの呼び名（「ココ（25）」など）が
           同じメーカーの別の作品で名前つきで出ていれば「候補」として出します。見つけた名前には FANZA 公式のプロフィール写真を添えるので、
           ご自身で見比べて確かめてください。
         </p>

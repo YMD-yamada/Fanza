@@ -1,6 +1,6 @@
 import { buildAffiliateUrl, getAffiliateId } from "@/lib/affiliate";
 import { isDugaConfigured, searchDuga } from "@/lib/duga";
-import { amateurNickname, cidCandidates, codeKey, parseCode, titleKeyword, titlesMatch } from "@/lib/shirouto/code";
+import { amateurNickname, cidCandidates, codeKey, normalizeTitle, parseCode, titleKeyword, titlesMatch } from "@/lib/shirouto/code";
 
 /**
  * 素人チェッカー。
@@ -31,10 +31,12 @@ export type CheckItem = {
   imageUrl?: string;
   url: string;
   date?: string;
+  seriesId?: string;
+  seriesName?: string;
   actresses: Credit[];
 };
 
-export type CreditSource = "self" | "same-code" | "same-title" | "duga-title" | "same-nickname";
+export type CreditSource = "self" | "same-code" | "same-title" | "duga-title" | "compilation" | "same-nickname";
 
 export type ActressProfile = {
   id: string;
@@ -66,6 +68,8 @@ export type CheckResult =
       nickname?: string;
       /** 同じメーカーで同じ呼び名の作品（名前の表記がなくても含む。新しい順、多くて12本） */
       sameNickname?: CheckItem[];
+      /** 同じシリーズ・メーカーの総集編・ベスト盤で出演者名があるもの（収録されているかは未確定。多くて6本） */
+      compilations?: CheckItem[];
     };
 
 /**
@@ -78,7 +82,7 @@ export function verdictOf(result: Extract<CheckResult, { status: "ok" }>): Verdi
   const best = result.names[0]?.evidence[0]?.kind;
   if (best === "self" || best === "same-code") return "credited";
   if (best === "same-title" || best === "duga-title") return "likely";
-  if (best === "same-nickname") return "candidate";
+  if (best === "compilation" || best === "same-nickname") return "candidate";
   if ((result.sameNickname?.length ?? 0) > 0) return "nickname";
   return "none";
 }
@@ -110,6 +114,7 @@ export function toCheckItem(raw: RawItem): CheckItem {
   const info = (raw.iteminfo as Record<string, unknown> | undefined) ?? {};
   const actressRaw = Array.isArray(info.actress) ? (info.actress as Record<string, unknown>[]) : [];
   const makerRaw = Array.isArray(info.maker) ? (info.maker as Record<string, unknown>[]) : [];
+  const seriesRaw = Array.isArray(info.series) ? (info.series as Record<string, unknown>[]) : [];
   const image = (raw.imageURL as Record<string, unknown> | undefined) ?? {};
   const floorCode = str(raw.floor_code) ?? "";
   const actresses: Credit[] = [];
@@ -131,6 +136,8 @@ export function toCheckItem(raw: RawItem): CheckItem {
     imageUrl: str(image.large) ?? str(image.small) ?? str(image.list),
     url: str(raw.affiliateURL) ?? buildAffiliateUrl(url),
     date: str(raw.date),
+    ...(seriesRaw[0]?.id != null ? { seriesId: String(seriesRaw[0].id) } : {}),
+    ...(str(seriesRaw[0]?.name) ? { seriesName: str(seriesRaw[0]?.name) } : {}),
     actresses,
   };
 }
@@ -156,6 +163,11 @@ function isVideoLike(item: CheckItem): boolean {
   return item.floorCode in FLOOR_LABELS;
 }
 
+/** 総集編・ベスト盤らしい作品名か */
+export function isCompilation(title: string): boolean {
+  return /総集編|ベスト|BEST|コンプリート|全集|傑作選|\d+時間|\d+人|\d+名/i.test(title.normalize("NFKC"));
+}
+
 function itemKey(item: CheckItem): string {
   return `${item.floorCode}:${item.contentId}`;
 }
@@ -177,7 +189,8 @@ const KIND_ORDER: Record<CreditSource, number> = {
   "same-code": 1,
   "same-title": 2,
   "duga-title": 3,
-  "same-nickname": 4,
+  compilation: 4,
+  "same-nickname": 5,
 };
 
 /** 試験用に fetcher を差し替えられる本体 */
@@ -268,6 +281,43 @@ export async function checkWith(fetcher: Fetcher, query: string, extras: Extras 
     }
   }
 
+  // 総集編・ベスト盤（同じメーカー／同じシリーズ）。後から女優名付きでまとめ直されていることがある
+  const compilations: CheckItem[] = [];
+  if (target.makerId || target.seriesId) {
+    const head = normalizeTitle(target.title).slice(0, 8);
+    const calls: Promise<RawItem[]>[] = [];
+    if (target.makerId) {
+      for (const kw of ["総集編", "ベスト"]) {
+        calls.push(
+          fetcher({ service: "digital", floor: "videoa", keyword: kw, article: "maker", article_id: target.makerId, hits: "50", sort: "date" }),
+        );
+      }
+    }
+    if (target.seriesId) {
+      calls.push(fetcher({ service: "digital", floor: "videoa", article: "series", article_id: target.seriesId, hits: "50", sort: "date" }));
+    }
+    const settled = await Promise.allSettled(calls);
+    const pool = new Map<string, CheckItem>();
+    for (const r of settled) {
+      if (r.status !== "fulfilled") continue;
+      for (const it of r.value.map(toCheckItem)) {
+        if (isCompilation(it.title) && it.actresses.length > 0) pool.set(itemKey(it), it);
+      }
+    }
+    for (const it of pool.values()) {
+      const t = normalizeTitle(it.title);
+      const mentions =
+        (nickname && it.title.normalize("NFKC").includes(nickname)) || (head.length >= 6 && t.includes(head));
+      if (mentions) {
+        seen.set(itemKey(it), it);
+        for (const c of it.actresses) addName(names, c, "compilation", it);
+      } else if (target.seriesId && it.seriesId === target.seriesId) {
+        compilations.push(it);
+      }
+    }
+    compilations.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  }
+
   for (const n of names) n.evidence.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
   names.sort((a, b) => KIND_ORDER[a.evidence[0].kind] - KIND_ORDER[b.evidence[0].kind]);
 
@@ -294,6 +344,7 @@ export async function checkWith(fetcher: Fetcher, query: string, extras: Extras 
     related,
     ...(nickname ? { nickname } : {}),
     ...(sameNickname.length > 0 ? { sameNickname: sameNickname.slice(0, 12) } : {}),
+    ...(compilations.length > 0 ? { compilations: compilations.slice(0, 6) } : {}),
   };
 }
 
