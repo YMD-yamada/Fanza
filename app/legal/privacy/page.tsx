@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "プライバシーポリシー",
-  description: "Fanza Search Navigator のプライバシーポリシー。年齢確認・任意アカウント・お気に入り同期の取り扱い。",
+  description: "よるナビ のプライバシーポリシー。年齢確認・任意アカウント・お気に入り同期の取り扱い。",
 };
 
 export default function PrivacyPage() {
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
         品番・URLで調べる際は、FANZA Webサービス API にその品番や作品名を問い合わせます。
       </p>
       <p>
-        本サービスは外部サイト（FANZA等）へのリンクを含みます。遷移先での個人情報の取り扱いは各サイトの方針に従ってください。
+        本サービスは外部サイト（FANZA・DUGA・ソクミル等）へのリンクを含みます。遷移先での個人情報の取り扱いは各サイトの方針に従ってください。
       </p>
       <p>
         お問い合わせは GitHub Issues またはサイト内のフィードバックリンクから受け付けます。本ポリシーは必要に応じて改定します。
