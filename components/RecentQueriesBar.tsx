@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 
+import { Fold } from "@/components/Fold";
 import { CATALOGS, isCatalogId, type CatalogId } from "@/lib/catalogs";
 import { MAX_RECENT, RECENT_QUERIES_KEY, type RecentQuery } from "@/lib/recent-queries";
 
@@ -58,11 +59,12 @@ export function RecentQueriesBar() {
   if (items.length === 0) return null;
 
   return (
-    <section className="rounded-xl border border-neutral-800 bg-neutral-900/50 px-4 py-3">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <span className="text-[11px] font-medium tracking-wide text-neutral-500">最近の検索</span>
-        <span className="text-[10px] text-neutral-600">端末に保存 · 最大10件</span>
-      </div>
+    <Fold
+      id="home-recent-queries"
+      className="rounded-xl border border-neutral-800 bg-neutral-900/50 px-4 py-3"
+      title={<span className="text-xs font-medium text-neutral-400">最近の検索（{items.length}）</span>}
+      meta={<span className="text-[10px] text-neutral-600">端末に保存 · 最大10件</span>}
+    >
       <div className="flex flex-wrap gap-2">
         {items.map((entry) => {
           const cat = (isCatalogId(entry.cat) ? entry.cat : "video") as CatalogId;
@@ -80,6 +82,6 @@ export function RecentQueriesBar() {
           );
         })}
       </div>
-    </section>
+    </Fold>
   );
 }
