@@ -19,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     ...catalogUrls,
+    { url: `${SITE_URL}/shirouto`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
     {
       url: `${SITE_URL}/legal/terms`,
       lastModified: now,

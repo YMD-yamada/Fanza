@@ -86,6 +86,9 @@ export default async function RootLayout({
               <Link href="/sale" className="text-amber-400 transition-colors hover:text-amber-300">
                 10円ベル
               </Link>
+              <Link href="/shirouto" className="text-pink-400 transition-colors hover:text-pink-300">
+                素人チェッカー
+              </Link>
               <Link href="/legal/terms" className="hidden transition-colors hover:text-white sm:inline">
                 利用規約
               </Link>
