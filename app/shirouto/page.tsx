@@ -10,6 +10,8 @@ import {
   type CheckResult,
   type CreditSource,
   type FoundName,
+  type Verdict,
+  verdictOf,
 } from "@/lib/shirouto/check";
 import { splitQueries } from "@/lib/shirouto/extract";
 
@@ -37,14 +39,15 @@ function BatchRow({ query, result }: { query: string; result: CheckResult }) {
     body = (
       <>
         <p className="line-clamp-1 text-xs text-neutral-300">{result.target.title}</p>
+        <VerdictBadge verdict={verdictOf(result)} small />
         {result.names.length > 0 ? (
           <p className="text-sm font-bold text-pink-200">
             {result.names.map((n) => n.name).join("、")}
             <span className="ml-2 text-[11px] font-normal text-pink-300">{KIND_LABEL[result.names[0].evidence[0].kind]}</span>
           </p>
-        ) : (
-          <p className="text-xs text-neutral-500">公式の出演者名は見つかりませんでした</p>
-        )}
+        ) : result.sameNickname?.length ? (
+          <p className="text-xs text-neutral-300">同じ呼び名の作品 {result.sameNickname.length}本</p>
+        ) : null}
       </>
     );
   } else if (result.status === "choose") {
@@ -59,6 +62,47 @@ function BatchRow({ query, result }: { query: string; result: CheckResult }) {
       <span className="truncate text-[11px] text-neutral-500">{query}</span>
       {body}
     </Link>
+  );
+}
+
+const VERDICT: Record<Verdict, { label: string; note: string; cls: string }> = {
+  credited: {
+    label: "女優名あり（公式に表記）",
+    note: "この作品か同じ品番のページに出演者名が載っています。",
+    cls: "border-emerald-600/60 bg-emerald-600/10 text-emerald-200",
+  },
+  likely: {
+    label: "女優名あり（別の売り場に表記）",
+    note: "同じ作品の別ページ（DUGA など）に出演者名が載っています。",
+    cls: "border-sky-600/60 bg-sky-600/10 text-sky-200",
+  },
+  candidate: {
+    label: "女優の可能性あり（候補）",
+    note: "同じメーカーで同じ呼び名の別作品に名前が載っています。写真で見比べて確かめてください。",
+    cls: "border-amber-600/60 bg-amber-600/10 text-amber-200",
+  },
+  nickname: {
+    label: "名前は未公表・同じ呼び名の作品あり",
+    note: "出演者名はどこにも載っていませんが、同じメーカーに同じ呼び名の作品があります。同じ人の可能性があります。",
+    cls: "border-violet-600/60 bg-violet-600/10 text-violet-200",
+  },
+  none: {
+    label: "公式の手がかりなし（素人の可能性が高い）",
+    note: "どの売り場にも出演者名がなく、同じ呼び名の作品もありません。",
+    cls: "border-neutral-700 bg-neutral-800/60 text-neutral-300",
+  },
+};
+
+function VerdictBadge({ verdict, small = false }: { verdict: Verdict; small?: boolean }) {
+  const v = VERDICT[verdict];
+  if (small) {
+    return <span className={`w-fit rounded-full border px-2 py-0.5 text-[11px] ${v.cls}`}>{v.label}</span>;
+  }
+  return (
+    <section className={`rounded-xl border px-3 py-2 ${v.cls}`}>
+      <p className="text-sm font-bold">{v.label}</p>
+      <p className="mt-0.5 text-xs opacity-80">{v.note}</p>
+    </section>
   );
 }
 
@@ -173,10 +217,13 @@ function Result({ result }: { result: CheckResult }) {
           ))}
         </div>
       );
-    case "ok":
+    case "ok": {
+      const nickKeys = new Set((result.sameNickname ?? []).map((it) => `${it.floorCode}:${it.contentId}`));
+      const relatedOthers = result.related.filter((it) => !nickKeys.has(`${it.floorCode}:${it.contentId}`));
       return (
         <div className="flex flex-col gap-4">
           <ItemRow item={result.target} />
+          <VerdictBadge verdict={verdictOf(result)} />
           {result.names.length > 0 ? (
             <section className="flex flex-col gap-2">
               <h2 className="text-sm font-semibold text-neutral-200">見つかった出演者名（{result.names.length}人）</h2>
@@ -186,16 +233,26 @@ function Result({ result }: { result: CheckResult }) {
                 ))}
               </ul>
             </section>
-          ) : (
-            <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-3 text-sm text-neutral-300">
-              公式の出演者名は見つかりませんでした。FANZA{result.related.some((r) => r.floorCode === "duga") ? "・DUGA" : ""}のどこにも名前が出ていない作品です。
-              {result.nickname ? `同じメーカーで呼び名「${result.nickname}」の作品も探しましたが、名前の表記はありませんでした。` : ""}
+          ) : null}
+          {result.sameNickname?.length ? (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-semibold text-neutral-200">
+                同じ呼び名「{result.nickname}」の作品（{result.target.makerName ?? "同じメーカー"}・{result.sameNickname.length}本）
+              </h2>
+              <p className="text-xs text-neutral-500">同じ人の可能性がある作品です。新しい順。</p>
+              {result.sameNickname.map((it) => (
+                <ItemRow
+                  key={`${it.floorCode}:${it.contentId}`}
+                  item={it}
+                  note={it.actresses.length > 0 ? `出演: ${it.actresses.map((a) => a.name).join("、")}` : "出演者の表記なし"}
+                />
+              ))}
             </section>
-          )}
-          {result.related.length > 0 ? (
+          ) : null}
+          {relatedOthers.length > 0 ? (
             <section className="flex flex-col gap-2">
               <h2 className="text-sm font-semibold text-neutral-300">突き合わせた別のページ</h2>
-              {result.related.map((it) => (
+              {relatedOthers.map((it) => (
                 <ItemRow
                   key={`${it.floorCode}:${it.contentId}`}
                   item={it}
@@ -206,6 +263,7 @@ function Result({ result }: { result: CheckResult }) {
           ) : null}
         </div>
       );
+    }
   }
 }
 
@@ -265,7 +323,8 @@ export default async function ShiroutoPage({ searchParams }: Props) {
           写真・動画は、この端末の中でファイル名と写っている文字から品番だけを拾います（どこにも送りません）。
           文字の読み取りには Tesseract.js（Apache License 2.0）を使い、読み取りに必要なプログラムと学習データは
           初回に jsDelivr（cdn.jsdelivr.net）から端末へ読み込みます。
-          顔や画像から人を推測することはしません。公式に名前が出ていない作品は「見つかりませんでした」と表示します。
+          顔や画像から人を推測することはしません。結果は「女優名あり／候補／同じ呼び名の作品あり／公式の手がかりなし（素人の可能性が高い）」の段階で出します。
+          公式データだけでは根拠のある％は作れないので、数字の確率は出しません。
         </p>
       </section>
     </div>

@@ -58,7 +58,30 @@ export type CheckResult =
   | { status: "error"; message: string }
   | { status: "not-found"; query: string }
   | { status: "choose"; query: string; candidates: CheckItem[] }
-  | { status: "ok"; target: CheckItem; names: FoundName[]; related: CheckItem[]; nickname?: string };
+  | {
+      status: "ok";
+      target: CheckItem;
+      names: FoundName[];
+      related: CheckItem[];
+      nickname?: string;
+      /** 同じメーカーで同じ呼び名の作品（名前の表記がなくても含む。新しい順、多くて12本） */
+      sameNickname?: CheckItem[];
+    };
+
+/**
+ * 公式情報から言える「どのくらい女優の手がかりがあるか」。
+ * 数字の確率は出さない（公式データだけでは根拠のある％が作れないため）。
+ */
+export type Verdict = "credited" | "likely" | "candidate" | "nickname" | "none";
+
+export function verdictOf(result: Extract<CheckResult, { status: "ok" }>): Verdict {
+  const best = result.names[0]?.evidence[0]?.kind;
+  if (best === "self" || best === "same-code") return "credited";
+  if (best === "same-title" || best === "duga-title") return "likely";
+  if (best === "same-nickname") return "candidate";
+  if ((result.sameNickname?.length ?? 0) > 0) return "nickname";
+  return "none";
+}
 
 type RawItem = Record<string, unknown>;
 
@@ -227,6 +250,7 @@ export async function checkWith(fetcher: Fetcher, query: string, extras: Extras 
 
   // 同じメーカーで、同じ呼び名（「ココ（25）」の「ココ」）の作品に出演者が書かれていないか（候補）
   const nickname = amateurNickname(target.title);
+  const sameNickname: CheckItem[] = [];
   if (nickname && target.makerId) {
     const params = { keyword: nickname, article: "maker", article_id: target.makerId, hits: "50", sort: "date" };
     const [video, amateur] = await Promise.all([
@@ -234,8 +258,11 @@ export async function checkWith(fetcher: Fetcher, query: string, extras: Extras 
       fetcher({ service: "digital", floor: "videoc", ...params }),
     ]);
     for (const it of [...video, ...amateur].map(toCheckItem)) {
-      if (itemKey(it) === itemKey(target) || it.actresses.length === 0) continue;
+      if (itemKey(it) === itemKey(target)) continue;
       if (amateurNickname(it.title) !== nickname && !it.title.includes(`${nickname}（`)) continue;
+      if (codeKey(it.contentId) === codeKey(target.contentId)) continue;
+      if (!sameNickname.some((x) => itemKey(x) === itemKey(it))) sameNickname.push(it);
+      if (it.actresses.length === 0) continue;
       seen.set(itemKey(it), it);
       for (const c of it.actresses) addName(names, c, "same-nickname", it);
     }
@@ -259,7 +286,15 @@ export async function checkWith(fetcher: Fetcher, query: string, extras: Extras 
   }
 
   const related = [...seen.values()].filter((it) => itemKey(it) !== itemKey(target));
-  return { status: "ok", target, names, related, ...(nickname ? { nickname } : {}) };
+  sameNickname.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  return {
+    status: "ok",
+    target,
+    names,
+    related,
+    ...(nickname ? { nickname } : {}),
+    ...(sameNickname.length > 0 ? { sameNickname: sameNickname.slice(0, 12) } : {}),
+  };
 }
 
 async function dugaLookup(keyword: string): Promise<CheckItem[]> {
