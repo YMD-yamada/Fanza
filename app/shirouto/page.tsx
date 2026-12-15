@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 
+import { SafeThumbnail } from "@/components/SafeMedia";
 import { ShiroutoForm } from "@/components/shirouto/ShiroutoForm";
 
 import {
@@ -77,9 +77,8 @@ function ItemRow({ item, note }: { item: CheckItem; note?: string }) {
       className="flex gap-3 rounded-xl border border-neutral-800 bg-neutral-900 p-2 transition-colors hover:border-pink-600"
     >
       <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-md bg-neutral-800">
-        {item.imageUrl ? (
-          <Image src={item.imageUrl} alt="" fill sizes="112px" className="object-cover" />
-        ) : null}
+        {/* プライベートモードのときは作品画像を出さない */}
+        <SafeThumbnail src={item.imageUrl} alt={item.title} sizes="112px" className="object-cover" />
       </div>
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="line-clamp-2 text-xs leading-snug text-neutral-200">{item.title}</p>
@@ -230,6 +229,8 @@ export default async function ShiroutoPage({ searchParams }: Props) {
         </p>
         <p className="mt-1">
           写真・動画は、この端末の中でファイル名と写っている文字から品番だけを拾います（どこにも送りません）。
+          文字の読み取りには Tesseract.js（Apache License 2.0）を使い、読み取りに必要なプログラムと学習データは
+          初回に jsDelivr（cdn.jsdelivr.net）から端末へ読み込みます。
           顔や画像から人を推測することはしません。公式に名前が出ていない作品は「見つかりませんでした」と表示します。
         </p>
       </section>

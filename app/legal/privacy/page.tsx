@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <div className="space-y-4 text-sm leading-7 text-neutral-200">
       <h1 className="text-2xl font-bold">プライバシーポリシー</h1>
-      <p>最終更新: 2026-12-09</p>
+      <p>最終更新: 2026-12-16</p>
       <p>
         本サービスは成人向け情報を扱うため、18歳未満の利用を禁止します。年齢確認の自己申告結果は、ブラウザの
         localStorage に保存する場合があります（サーバーへ送信しません）。
@@ -27,6 +27,14 @@ export default function PrivacyPage() {
       <p>
         お気に入りは、未ログイン時は端末内の localStorage に保存されます。ログイン時はサーバー上のユーザーデータ
         （Vercel Blob またはサーバーファイル）へ同期します。ログアウト後も端末内の直近スナップショットが残ることがあります。
+      </p>
+      <p>
+        素人チェッカーで写真・動画を選んだ場合、ファイル名と写っている文字（品番）の読み取りは利用者の端末の中だけで行い、
+        写真・動画そのものをサーバーや第三者へ送信しません。顔などから人物を推測する処理は行いません。
+        文字の読み取りには Tesseract.js（Apache License 2.0）を使用し、読み取りに必要なプログラムと学習データを
+        初回に jsDelivr（cdn.jsdelivr.net）から端末へ読み込みます。このとき jsDelivr には通常のWebアクセスと同じく
+        IPアドレス等が伝わります（jsDelivr のプライバシーポリシーに従います）。
+        品番・URLで調べる際は、FANZA Webサービス API にその品番や作品名を問い合わせます。
       </p>
       <p>
         本サービスは外部サイト（FANZA等）へのリンクを含みます。遷移先での個人情報の取り扱いは各サイトの方針に従ってください。
