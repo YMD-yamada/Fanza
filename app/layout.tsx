@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { AccountMenu } from "@/components/AccountMenu";
 import { ApiCredit } from "@/components/ApiCredit";
+import { AppTabs } from "@/components/AppTabs";
 import { AgeGate } from "@/components/AgeGate";
 import { GrowthFooter } from "@/components/GrowthFooter";
 import { PrivateModeToggle } from "@/components/PrivateModeToggle";
@@ -83,12 +84,6 @@ export default async function RootLayout({
               Fanza Search
             </Link>
             <nav className="flex items-center gap-3 whitespace-nowrap text-xs text-neutral-400 sm:gap-4">
-              <Link href="/sale" className="text-amber-400 transition-colors hover:text-amber-300">
-                10円ベル
-              </Link>
-              <Link href="/shirouto" className="text-pink-400 transition-colors hover:text-pink-300">
-                素人チェッカー
-              </Link>
               <Link href="/legal/terms" className="hidden transition-colors hover:text-white sm:inline">
                 利用規約
               </Link>
@@ -101,6 +96,7 @@ export default async function RootLayout({
               <AccountMenu />
             </nav>
           </div>
+          <AppTabs />
         </header>
         <div className="border-b border-red-700/30 bg-red-950/40 px-4 py-2 text-center text-xs text-red-200">
           R18: 18歳未満は利用できません。表示には広告を含みます。
