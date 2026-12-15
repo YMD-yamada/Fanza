@@ -9,6 +9,7 @@ const TABS = [
   { href: "/actresses", label: "女優", icon: "👤", match: (p: string) => p.startsWith("/actresses") },
   { href: "/doujin", label: "同人・ボイス", icon: "🎧", match: (p: string) => p.startsWith("/doujin") },
   { href: "/sale", label: "10円ベル", icon: "🔔", match: (p: string) => p.startsWith("/sale") },
+  { href: "/shirouto", label: "素人チェッカー", icon: "🔎", match: (p: string) => p.startsWith("/shirouto") },
 ];
 
 /** 画面上部の切り替えタブ。今いる場所が一目で分かるように色を変える。 */

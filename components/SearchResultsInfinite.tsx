@@ -25,6 +25,7 @@ type Props = {
   priceMin: number;
   priceMax: number;
   hasVideo: boolean;
+  minReview?: number;
   initialItems: NormalizedItem[];
   totalCount: number;
   hasNext: boolean;
@@ -40,6 +41,7 @@ export function SearchResultsInfinite({
   priceMin,
   priceMax,
   hasVideo,
+  minReview = 0,
   initialItems,
   totalCount,
   hasNext,
@@ -77,6 +79,7 @@ export function SearchResultsInfinite({
         priceMin,
         priceMax,
         hasVideo,
+        minReview,
       });
 
       setItems((prev) => {
@@ -107,6 +110,7 @@ export function SearchResultsInfinite({
     priceMin,
     priceMax,
     hasVideo,
+    minReview,
   ]);
 
   useEffect(() => {

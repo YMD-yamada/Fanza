@@ -1,5 +1,5 @@
-import Image from "next/image";
 
+import { SafeThumbnail } from "@/components/SafeMedia";
 import { SaleNotifyPanel } from "@/components/sale/SaleNotifyPanel";
 import { scanSales, type SaleItem } from "@/lib/sale/scan";
 import { summarizeScan } from "@/lib/sale/summary";
@@ -25,9 +25,8 @@ function ItemTile({ item }: { item: SaleItem }) {
       className="group flex flex-col overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900 transition-colors hover:border-amber-600"
     >
       <div className="relative aspect-[4/3] w-full bg-neutral-800">
-        {item.imageUrl ? (
-          <Image src={item.imageUrl} alt={item.title} fill sizes="(max-width: 640px) 50vw, 200px" className="object-cover" />
-        ) : null}
+        {/* プライベートモードのときは作品画像を出さない */}
+        <SafeThumbnail src={item.imageUrl} alt={item.title} sizes="(max-width: 640px) 50vw, 200px" className="object-cover" />
         <span className="absolute left-1.5 top-1.5 rounded-md bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-neutral-950">
           {item.price}円
         </span>
