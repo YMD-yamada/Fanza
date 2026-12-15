@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { ShiroutoForm } from "@/components/shirouto/ShiroutoForm";
+
 import {
   checkAmateur,
   recentCreditedAmateur,
@@ -9,10 +11,56 @@ import {
   type CreditSource,
   type FoundName,
 } from "@/lib/shirouto/check";
+import { splitQueries } from "@/lib/shirouto/extract";
 
 export const revalidate = 10800;
 
 type Props = { searchParams: Promise<{ q?: string }> };
+
+const MAX_QUERIES = 10;
+
+/** 何件かをまとめて調べる。FANZA への問い合わせが一度に増えすぎないよう3件ずつ */
+async function checkMany(queries: string[]): Promise<{ query: string; result: CheckResult }[]> {
+  const out: { query: string; result: CheckResult }[] = [];
+  for (let i = 0; i < queries.length; i += 3) {
+    const chunk = queries.slice(i, i + 3);
+    const results = await Promise.all(chunk.map((q) => checkAmateur(q)));
+    chunk.forEach((q, j) => out.push({ query: q, result: results[j] }));
+  }
+  return out;
+}
+
+function BatchRow({ query, result }: { query: string; result: CheckResult }) {
+  const href = `/shirouto?q=${encodeURIComponent(query)}`;
+  let body: React.ReactNode;
+  if (result.status === "ok") {
+    body = (
+      <>
+        <p className="line-clamp-1 text-xs text-neutral-300">{result.target.title}</p>
+        {result.names.length > 0 ? (
+          <p className="text-sm font-bold text-pink-200">
+            {result.names.map((n) => n.name).join("、")}
+            <span className="ml-2 text-[11px] font-normal text-pink-300">{KIND_LABEL[result.names[0].evidence[0].kind]}</span>
+          </p>
+        ) : (
+          <p className="text-xs text-neutral-500">公式の出演者名は見つかりませんでした</p>
+        )}
+      </>
+    );
+  } else if (result.status === "choose") {
+    body = <p className="text-xs text-neutral-400">候補が{result.candidates.length}件あります。押して選んでください</p>;
+  } else if (result.status === "not-found") {
+    body = <p className="text-xs text-neutral-500">作品が見つかりませんでした</p>;
+  } else {
+    body = <p className="text-xs text-red-300">調べられませんでした</p>;
+  }
+  return (
+    <Link href={href} className="flex flex-col gap-0.5 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 hover:border-pink-600">
+      <span className="truncate text-[11px] text-neutral-500">{query}</span>
+      {body}
+    </Link>
+  );
+}
 
 const KIND_LABEL: Record<CreditSource, string> = {
   self: "この作品のページに表記",
@@ -132,8 +180,10 @@ function Result({ result }: { result: CheckResult }) {
 
 export default async function ShiroutoPage({ searchParams }: Props) {
   const { q = "" } = await searchParams;
-  const query = q.trim().slice(0, 200);
-  const result = query ? await checkAmateur(query) : null;
+  const queries = splitQueries(q.slice(0, 3000), MAX_QUERIES);
+  const query = queries[0] ?? "";
+  const single = queries.length === 1 ? await checkAmateur(query) : null;
+  const batch = queries.length > 1 ? await checkMany(queries) : [];
   const recent = query ? [] : await recentCreditedAmateur();
 
   return (
@@ -141,24 +191,21 @@ export default async function ShiroutoPage({ searchParams }: Props) {
       <section>
         <h1 className="text-xl font-bold">素人チェッカー</h1>
         <p className="text-sm text-neutral-400">
-          素人ものの作品に、公式の出演者名が出ていないかを調べます。同じ作品の配信版・DVD版などの表記も突き合わせます。
+          素人ものの作品に、公式の出演者名が出ていないかを調べます。URL・品番を何件かまとめて入れたり、写真・動画から品番を読み取ったりできます。
         </p>
       </section>
 
-      <form action="/shirouto" method="get" className="flex gap-2">
-        <input
-          name="q"
-          defaultValue={query}
-          maxLength={200}
-          placeholder="FANZAのURL・品番・作品名"
-          className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-pink-500 focus:outline-none"
-        />
-        <button type="submit" className="rounded-xl bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-500">
-          調べる
-        </button>
-      </form>
+      <ShiroutoForm initial={queries.join("\n")} />
 
-      {result ? <Result result={result} /> : null}
+      {single ? <Result result={single} /> : null}
+      {batch.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-neutral-200">{batch.length}件の結果</h2>
+          {batch.map(({ query: q1, result: r }) => (
+            <BatchRow key={q1} query={q1} result={r} />
+          ))}
+        </section>
+      ) : null}
 
       {!query && recent.length > 0 ? (
         <section className="flex flex-col gap-2">
@@ -182,6 +229,7 @@ export default async function ShiroutoPage({ searchParams }: Props) {
           同じメーカー・同じ作品名の別ページの順に確かめ、どこで見つけたかを一緒に表示します。
         </p>
         <p className="mt-1">
+          写真・動画は、この端末の中でファイル名と写っている文字から品番だけを拾います（どこにも送りません）。
           顔や画像から人を推測することはしません。公式に名前が出ていない作品は「見つかりませんでした」と表示します。
         </p>
       </section>
