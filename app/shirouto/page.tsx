@@ -296,10 +296,13 @@ export default async function ShiroutoPage({ searchParams }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <h1 className="text-xl font-bold">素人チェッカー</h1>
+        <h1 className="text-xl font-bold">出演者チェッカー</h1>
         <p className="text-sm text-neutral-400">
           素人ものの作品に、公式の出演者名が出ていないかを調べます。URL・品番を何件かまとめて入れたり、写真・動画から品番を読み取ったりできます。
         </p>
+        <Link href="/actresses?tv=" className="mt-2 inline-block text-sm text-pink-300 underline">
+          📺 テレビ・映画に出た女優を番組名でさがす →
+        </Link>
       </section>
 
       <ShiroutoForm initial={queries.join("\n")} />

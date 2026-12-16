@@ -35,7 +35,7 @@ export function ApiCredit() {
         )}
       </div>
       <p className="mt-3">
-        素人チェッカーの写真・動画の文字読み取りには{" "}
+        出演者チェッカーの写真・動画の文字読み取りには{" "}
         <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener noreferrer" className="underline">
           Tesseract.js
         </a>
