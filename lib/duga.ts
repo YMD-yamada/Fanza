@@ -35,8 +35,20 @@ function toHttps(url: string): string {
   return url.replace(/^http:\/\//, "https://");
 }
 
+/** API が返す &#039; や &amp; などを元の文字に戻す */
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
 function asString(value: Json): string | undefined {
-  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "string" && value.trim()) return decodeEntities(value.trim());
   if (typeof value === "number") return String(value);
   return undefined;
 }

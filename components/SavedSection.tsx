@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { CollectionCapacityMeter } from "@/components/CollectionCapacity";
+import { Fold } from "@/components/Fold";
 import { SafeThumbnail } from "@/components/SafeMedia";
 import { TermFavoriteButton } from "@/components/TermFavoriteButton";
 import { itemDetailPath } from "@/lib/item-link";
@@ -52,18 +53,18 @@ export function FavoritesSection() {
   if (items.length === 0 && people.length === 0 && keywords.length === 0) return null;
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">
+    <Fold
+      id="home-favorites"
+      title={
+        <span>
           <span className="mr-1.5 text-red-400">♥</span>お気に入り
-          <span className="ml-1.5 text-xs text-neutral-500">
+          <span className="ml-1.5 text-xs font-normal text-neutral-500">
             (作品 {items.length} / 人 {people.length} / 項目 {keywords.length})
           </span>
-        </h2>
-        <span className="text-xs text-neutral-500">
-          {isSynced || termsSynced ? "アカウント同期中" : "この端末のみ"}
         </span>
-      </div>
+      }
+      meta={isSynced || termsSynced ? "アカウント同期中" : "この端末のみ"}
+    >
 
       {people.length > 0 && (
         <div className="space-y-1.5">
@@ -127,7 +128,7 @@ export function FavoritesSection() {
           {items.length > 10 && <p className="text-xs text-neutral-500">他 {items.length - 10} 件</p>}
         </>
       )}
-    </section>
+    </Fold>
   );
 }
 
@@ -136,15 +137,20 @@ export function HistorySection() {
   if (items.length === 0) return null;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-sm font-semibold">
-        <span className="mr-1.5 text-neutral-500">◷</span>最近チェックした作品
-      </h2>
+    <Fold
+      id="home-history"
+      title={
+        <span>
+          <span className="mr-1.5 text-neutral-500">◷</span>最近チェックした作品
+          <span className="ml-1.5 text-xs font-normal text-neutral-500">({items.length})</span>
+        </span>
+      }
+    >
       <div className="grid gap-2 md:grid-cols-2">
         {items.slice(0, 8).map((item) => (
           <ItemRow key={`${item.source ?? "fanza"}:${item.id}`} item={item} />
         ))}
       </div>
-    </section>
+    </Fold>
   );
 }

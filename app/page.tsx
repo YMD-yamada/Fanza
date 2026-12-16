@@ -21,7 +21,8 @@ import {
 import { filterNormalizedItems } from "@/lib/item-filters";
 import { aggregateSearch } from "@/lib/search-aggregate";
 import { homeMetadata } from "@/lib/seo";
-import type { SearchResponse } from "@/lib/types";
+import { getEnabledProviders } from "@/lib/search-providers";
+import type { SearchResponse, SourceId } from "@/lib/types";
 
 type HomeProps = {
   searchParams: Promise<{
@@ -35,6 +36,7 @@ type HomeProps = {
     cat?: string;
     debug?: string;
     view?: string;
+    source?: string;
   }>;
 };
 
@@ -66,6 +68,12 @@ export default async function Home({ searchParams }: HomeProps) {
   const hasVideo = params.has_video === "1";
   const minReview = Math.min(Math.max(Number(params.min_review ?? "") || 0, 0), 5);
   const catalog = getCatalog(params.cat).id;
+  // さがす場所（すべて／FANZA／DUGA／ソクミル）。DUGA・ソクミルは動画だけなので、動画以外では使わない。
+  const enabledSources = getEnabledProviders().map((p) => ({ id: p.id, label: p.label }));
+  const source: SourceId | undefined =
+    catalog === "video" && enabledSources.length > 1 && enabledSources.some((p) => p.id === params.source)
+      ? (params.source as SourceId)
+      : undefined;
   const debug = params.debug === "1";
   const buildVersion = (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7);
   const showBrowseList = Boolean(q || view);
@@ -77,14 +85,15 @@ export default async function Home({ searchParams }: HomeProps) {
         catalog,
         sort,
         ...(gteDate ? { gteDate } : {}),
+        ...(source ? { source } : {}),
       })
     : null;
 
   const rankRail = !showBrowseList
-    ? await safeSearch({ keyword: "", page: 1, catalog, sort: "rank" })
+    ? await safeSearch({ keyword: "", page: 1, catalog, sort: "rank", ...(source ? { source } : {}) })
     : null;
   const newRail = !showBrowseList
-    ? await safeSearch({ keyword: "", page: 1, catalog, sort: "-date" })
+    ? await safeSearch({ keyword: "", page: 1, catalog, sort: "-date", ...(source ? { source } : {}) })
     : null;
 
   const clientFilters = {
@@ -113,7 +122,7 @@ export default async function Home({ searchParams }: HomeProps) {
     has_video: hasVideo ? "1" : undefined,
   };
 
-  const infiniteKey = `${catalog}|${q}|${sort}|${view ?? ""}|${gteDate}|${pMin}|${pMax}|${hasVideo ? "1" : "0"}|${minReview}`;
+  const infiniteKey = `${catalog}|${q}|${sort}|${view ?? ""}|${gteDate}|${pMin}|${pMax}|${hasVideo ? "1" : "0"}|${minReview}|${source ?? ""}`;
   const listHeading = q
     ? null
     : view === "new"
@@ -133,7 +142,7 @@ export default async function Home({ searchParams }: HomeProps) {
       </section>
 
       <CatalogTabs active={catalog} tabParams={tabParams} />
-      <SearchBar key={`searchbar-${catalog}`} />
+      <SearchBar key={`searchbar-${catalog}`} sources={catalog === "video" ? enabledSources : []} />
 
       {!q && !view && <RecentQueriesBar />}
 
@@ -186,6 +195,7 @@ export default async function Home({ searchParams }: HomeProps) {
               priceMax={pMax}
               hasVideo={hasVideo}
               minReview={minReview}
+              source={source}
               initialItems={filteredItems}
               totalCount={raw.totalCount}
               hasNext={raw.hasNext}
