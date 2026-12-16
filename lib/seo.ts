@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { type CatalogSpec, getCatalog } from "@/lib/catalogs";
 
 export const SITE_NAME = "よるナビ";
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://fanza-nine.vercel.app").replace(
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://yorulab-navi.vercel.app").replace(
   /\/$/,
   "",
 );

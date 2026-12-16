@@ -10,6 +10,23 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    // 旧アドレスは新アドレスへ転送する。パスキーの関連オリジン設定（/.well-known/）だけは旧アドレスで返す。
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "fanza-nine.vercel.app" }],
+        destination: "https://yorulab-navi.vercel.app/",
+        permanent: true,
+      },
+      {
+        source: "/:path((?!\\.well-known/).*)",
+        has: [{ type: "host", value: "fanza-nine.vercel.app" }],
+        destination: "https://yorulab-navi.vercel.app/:path",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

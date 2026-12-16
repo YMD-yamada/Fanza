@@ -1,3 +1,4 @@
+import { LEGACY_HOST, PRIMARY_HOST } from "@/lib/site-hosts";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
 
 export type StoredPasskey = {
@@ -54,8 +55,12 @@ export function getRelyingPartyConfig(request: Request): RelyingPartyConfig {
     new Set([requestOrigin, configuredOrigin].filter((value): value is string => Boolean(value))),
   );
 
+  const hostname = new URL(requestOrigin).hostname;
+  // 本番の新アドレスでは、旧アドレスで作ったパスキーを使えるよう RP ID を旧ホストに固定する（Related Origin Requests）。
+  const rpID = hostname === PRIMARY_HOST ? LEGACY_HOST : hostname;
+
   return {
-    rpID: new URL(requestOrigin).hostname,
+    rpID,
     rpName: "よるナビ",
     origin: requestOrigin,
     origins,
