@@ -48,7 +48,7 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
 
 export function ActressBrowser({ initialTv }: { initialTv?: string } = {}) {
   const [mode, setMode] = useRemembered<"profile" | "tv">("actress_mode", "profile");
-  const [forceTv, setForceTv] = useState(Boolean(initialTv));
+  const [forceTv, setForceTv] = useState(initialTv !== undefined);
   const activeMode = forceTv ? "tv" : mode;
   const [filters, setFilters, ready] = useRemembered<Filters>("actress_filters", EMPTY);
   const [recent, setRecent] = useRemembered<string[]>("actress_recent", []);
