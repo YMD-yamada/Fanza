@@ -28,6 +28,17 @@ export type AppearanceSection = { heading: string; kind: AppearanceKind; lines: 
 
 export type AppearanceProfile = { pageTitle: string; url: string; sections: AppearanceSection[] };
 
+/** 本名・出身・家族・学歴など、出演と関係ない個人情報の文は見せない */
+const PRIVATE = /本名|出身|生まれ|実家|家族|父|母|兄|姉|弟|妹|夫|妻|結婚|離婚|学歴|大学|高校|中学|中退|卒業|宗教|病|逮捕|事故/;
+
+export function sanitizeSnippet(text: string): string {
+  return text
+    .split(/(?<=[。．])/)
+    .filter((part) => !PRIVATE.test(part))
+    .join("")
+    .trim();
+}
+
 function pageUrl(title: string) {
   return `https://ja.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
 }
@@ -73,7 +84,7 @@ export async function searchByAppearance(
   const hits = (query.search ?? []).map((r) => ({
     name: stageName(r.title),
     pageTitle: r.title,
-    snippet: stripHtml(r.snippet ?? ""),
+    snippet: sanitizeSnippet(stripHtml(r.snippet ?? "")),
     url: pageUrl(r.title),
   }));
   return { hits, hasNext: Boolean(json.continue) };
