@@ -163,7 +163,7 @@ function NameCard({ found }: { found: FoundName }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${conf.cls}`}>{conf.label}</span>
-          <Link href={`/?q=${encodeURIComponent(found.name)}`} className="text-lg font-bold text-pink-200 hover:underline">
+          <Link href={`/actresses/${encodeURIComponent(found.name)}`} className="text-lg font-bold text-pink-200 hover:underline">
             {found.name}
           </Link>
           {p?.ruby ? <span className="text-[11px] text-neutral-400">{p.ruby}</span> : null}

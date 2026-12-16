@@ -4,9 +4,12 @@ import { ActressBrowser } from "@/components/actresses/ActressBrowser";
 
 export const metadata: Metadata = {
   title: "女優図鑑",
-  description: "DMM公式の女優データから、名前・身長・年代・カップで女優を探せます（R18）。",
+  description: "DMM公式の女優データと、テレビ・映画の出演歴から女優を探せます（R18）。",
 };
 
-export default function ActressesPage() {
-  return <ActressBrowser />;
+type Props = { searchParams: Promise<{ tv?: string }> };
+
+export default async function ActressesPage({ searchParams }: Props) {
+  const { tv } = await searchParams;
+  return <ActressBrowser initialTv={tv?.slice(0, 60)} />;
 }

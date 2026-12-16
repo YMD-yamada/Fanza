@@ -186,7 +186,9 @@ function Section({
                   <div className="flex flex-wrap items-center gap-1">
                     {item.actressNames.slice(0, 3).map((name) => (
                       <span key={name} className="inline-flex items-center gap-1 text-xs text-neutral-400">
-                        {name}
+                        <Link href={`/actresses/${encodeURIComponent(name)}`} className="hover:text-pink-300">
+                          {name}
+                        </Link>
                         <TermFavoriteButton kind="person" name={name} />
                       </span>
                     ))}

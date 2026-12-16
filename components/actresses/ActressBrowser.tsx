@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { AppearanceSearch } from "@/components/actresses/AppearanceSearch";
 import { TermFavoriteButton } from "@/components/TermFavoriteButton";
 import type { Actress } from "@/lib/dmm-actress";
 import { useRemembered } from "@/lib/personal";
@@ -45,7 +46,10 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-export function ActressBrowser() {
+export function ActressBrowser({ initialTv }: { initialTv?: string } = {}) {
+  const [mode, setMode] = useRemembered<"profile" | "tv">("actress_mode", "profile");
+  const [forceTv, setForceTv] = useState(Boolean(initialTv));
+  const activeMode = forceTv ? "tv" : mode;
   const [filters, setFilters, ready] = useRemembered<Filters>("actress_filters", EMPTY);
   const [recent, setRecent] = useRemembered<string[]>("actress_recent", []);
   const [draft, setDraft] = useState("");
@@ -100,12 +104,34 @@ export function ActressBrowser() {
         <h1 className="text-xl font-bold">👤 女優図鑑</h1>
       </header>
 
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-900 p-1">
+        {([["profile", "プロフィールで探す"], ["tv", "📺 番組・映画で探す"]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setForceTv(false);
+              setMode(key);
+            }}
+            aria-pressed={activeMode === key}
+            className={`rounded-lg py-2 text-xs font-semibold ${activeMode === key ? "bg-pink-600 text-white" : "text-neutral-300"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeMode === "tv" ? (
+        <AppearanceSearch initialQuery={initialTv} />
+      ) : (
+      <>
+
       {(people.length > 0 || recent.length > 0) && (
         <section className="flex flex-col gap-2 rounded-xl border border-neutral-800 bg-neutral-900 p-3">
           {people.length > 0 && (
             <ChipRow label="★">
               {people.map((p) => (
-                <Link key={p.name} href={`/?q=${encodeURIComponent(p.name)}`} onClick={() => openActress(p.name)} className="shrink-0 rounded-full bg-neutral-800 px-3 py-1.5 text-xs text-neutral-200">
+                <Link key={p.name} href={`/actresses/${encodeURIComponent(p.name)}`} onClick={() => openActress(p.name)} className="shrink-0 rounded-full bg-neutral-800 px-3 py-1.5 text-xs text-neutral-200">
                   {p.name}
                 </Link>
               ))}
@@ -114,7 +140,7 @@ export function ActressBrowser() {
           {recent.length > 0 && (
             <ChipRow label="最近">
               {recent.map((name) => (
-                <Link key={name} href={`/?q=${encodeURIComponent(name)}`} className="shrink-0 rounded-full bg-neutral-800 px-3 py-1.5 text-xs text-neutral-400">
+                <Link key={name} href={`/actresses/${encodeURIComponent(name)}`} className="shrink-0 rounded-full bg-neutral-800 px-3 py-1.5 text-xs text-neutral-400">
                   {name}
                 </Link>
               ))}
@@ -198,11 +224,11 @@ export function ActressBrowser() {
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
         {list.map((a) => (
           <li key={a.id} className="flex flex-col gap-1">
-            <Link href={`/?q=${encodeURIComponent(a.name)}`} onClick={() => openActress(a.name)} className="relative aspect-square overflow-hidden rounded-xl bg-neutral-800">
+            <Link href={`/actresses/${encodeURIComponent(a.name)}`} onClick={() => openActress(a.name)} className="relative aspect-square overflow-hidden rounded-xl bg-neutral-800">
               {a.imageUrl && <Image src={a.imageUrl} alt={a.name} fill sizes="(max-width: 640px) 33vw, 160px" className="object-cover object-top" />}
             </Link>
             <div className="flex items-center justify-between gap-1">
-              <Link href={`/?q=${encodeURIComponent(a.name)}`} onClick={() => openActress(a.name)} className="truncate text-xs font-semibold text-neutral-100">
+              <Link href={`/actresses/${encodeURIComponent(a.name)}`} onClick={() => openActress(a.name)} className="truncate text-xs font-semibold text-neutral-100">
                 {a.name}
               </Link>
               <TermFavoriteButton kind="person" name={a.name} />
@@ -222,6 +248,8 @@ export function ActressBrowser() {
         <button type="button" onClick={() => void load(filters, page + 1)} className="rounded-lg border border-neutral-700 py-2 text-sm text-neutral-200">
           もっと見る
         </button>
+      )}
+      </>
       )}
     </div>
   );
