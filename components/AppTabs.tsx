@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/", label: "さがす", icon: "🔍", match: (p: string) => p === "/" || p.startsWith("/items") },
+  { href: "/calendar", label: "新作", icon: "📅", match: (p: string) => p.startsWith("/calendar") },
+  { href: "/actresses", label: "女優", icon: "👤", match: (p: string) => p.startsWith("/actresses") },
+  { href: "/doujin", label: "同人・ボイス", icon: "🎧", match: (p: string) => p.startsWith("/doujin") },
   { href: "/sale", label: "10円ベル", icon: "🔔", match: (p: string) => p.startsWith("/sale") },
   { href: "/shirouto", label: "素人チェッカー", icon: "🔎", match: (p: string) => p.startsWith("/shirouto") },
 ];

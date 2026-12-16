@@ -31,6 +31,16 @@ export function FavoriteTermLink({ kind, name, catalog, showFavorite = true }: P
       >
         {name}
       </Link>
+      {kind === "person" && (
+        <Link
+          href={`/actresses/${encodeURIComponent(name)}`}
+          className="text-xs text-neutral-500 hover:text-pink-300"
+          title={`${name} のプロフィール・テレビや映画の出演`}
+          aria-label={`${name} のプロフィール・テレビや映画の出演`}
+        >
+          👤
+        </Link>
+      )}
       {showFavorite && <TermFavoriteButton kind={kind} name={name} />}
     </span>
   );
