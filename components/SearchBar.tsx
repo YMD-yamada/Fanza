@@ -64,15 +64,15 @@ const reviewPresets = [
 
 const PANEL_KEY = "fanza_search_panels_v1";
 
-type PanelState = { filters: boolean; keywords: boolean };
+type PanelState = { filters: boolean; keywords: boolean; favorites: boolean };
 
 function loadPanels(): PanelState {
-  if (typeof window === "undefined") return { filters: false, keywords: false };
+  if (typeof window === "undefined") return { filters: false, keywords: false, favorites: true };
   try {
     const v = JSON.parse(localStorage.getItem(PANEL_KEY) ?? "{}") as Partial<PanelState>;
-    return { filters: Boolean(v.filters), keywords: Boolean(v.keywords) };
+    return { filters: Boolean(v.filters), keywords: Boolean(v.keywords), favorites: v.favorites !== false };
   } catch {
-    return { filters: false, keywords: false };
+    return { filters: false, keywords: false, favorites: true };
   }
 }
 
@@ -184,7 +184,9 @@ function PillRow({ label, options, activeIdx, color = "sky", onPick }: {
   );
 }
 
-export function SearchBar() {
+export type SearchSourceOption = { id: string; label: string };
+
+export function SearchBar({ sources = [] }: { sources?: SearchSourceOption[] } = {}) {
   const router = useRouter();
   const sp = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -234,8 +236,16 @@ export function SearchBar() {
   const [activePriceIdx, setActivePriceIdx] = useState(() => Math.max(0, matchPricePreset(sp.get("price_min") ?? "", sp.get("price_max") ?? "")));
   const [hasVideo, setHasVideo] = useState(sp.get("has_video") === "1");
   const [minReview, setMinReview] = useState(sp.get("min_review") ?? "");
+  const [source, setSource] = useState(sp.get("source") ?? "");
   const [panels, setPanels] = useState<PanelState>(loadPanels);
   const { people: favPeople, keywords: favKeywords } = useFavoriteTerms();
+
+  // DUGA・ソクミルは動画だけ。2つ以上の売り場が使えるときだけ「さがす場所」を出す。
+  const showSources = catalogSpec.id === "video" && sources.length > 1;
+  const sourceOptions = useMemo(
+    () => [{ id: "", label: "すべて" }, ...sources],
+    [sources],
+  );
 
   const currentQuery = useMemo(() => buildQuery(selectedChips, freeText), [selectedChips, freeText]);
 
@@ -249,7 +259,7 @@ export function SearchBar() {
           ? "商品名・型番などで検索"
           : "作品名・女優名で検索";
 
-  const navigate = useCallback((overrides: { q?: string; sort?: string; gte?: string; pMin?: string; pMax?: string; video?: boolean; review?: string; }) => {
+  const navigate = useCallback((overrides: { q?: string; sort?: string; gte?: string; pMin?: string; pMax?: string; video?: boolean; review?: string; source?: string; }) => {
     const q = (overrides.q ?? currentQuery).trim();
     if (!q) {
       router.push(catalogSpec.id === "video" ? "/" : `/?cat=${catalogSpec.id}`);
@@ -262,6 +272,7 @@ export function SearchBar() {
     const pmx = overrides.pMax ?? priceMax;
     const hv = overrides.video ?? hasVideo;
     const rv = overrides.review ?? minReview;
+    const src = overrides.source ?? source;
 
     const params = new URLSearchParams();
     params.set("cat", catalogSpec.id);
@@ -272,9 +283,10 @@ export function SearchBar() {
     if (pmx) params.set("price_max", pmx);
     if (hv) params.set("has_video", "1");
     if (rv) params.set("min_review", rv);
+    if (src && showSources) params.set("source", src);
     router.push(`/?${params.toString()}`);
     rememberRecentQuery({ q, cat: catalogSpec.id });
-  }, [catalogSpec.id, currentQuery, sort, gteDate, priceMin, priceMax, hasVideo, minReview, router]);
+  }, [catalogSpec.id, currentQuery, sort, gteDate, priceMin, priceMax, hasVideo, minReview, source, showSources, router]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -301,7 +313,8 @@ export function SearchBar() {
       return;
     }
     if (value === "rank" || value === "-date") {
-      router.push(browsePath(catalogSpec.id, value === "-date" ? "new" : "rank"));
+      const base = browsePath(catalogSpec.id, value === "-date" ? "new" : "rank");
+      router.push(source && showSources ? `${base}&source=${encodeURIComponent(source)}` : base);
     }
   };
 
@@ -330,6 +343,20 @@ export function SearchBar() {
     const value = reviewPresets[idx].value;
     setMinReview(value);
     if (currentQuery.trim()) navigate({ review: value });
+  };
+
+  const pickSource = (idx: number) => {
+    const value = sourceOptions[idx]?.id ?? "";
+    setSource(value);
+    if (currentQuery.trim()) {
+      navigate({ source: value });
+      return;
+    }
+    const view = sp.get("view");
+    if (view === "new" || view === "rank") {
+      const base = browsePath(catalogSpec.id, view);
+      router.push(value ? `${base}&source=${encodeURIComponent(value)}` : base);
+    }
   };
 
   const togglePanel = (key: keyof PanelState) => {
@@ -366,6 +393,8 @@ export function SearchBar() {
     navigate({ q: buildQuery(next, freeText) });
   };
 
+  const favCount = favPeople.length + favKeywords.length;
+  const sourceIdx = Math.max(0, sourceOptions.findIndex((o) => o.id === source));
   const sortIdx = sortOptions.findIndex((o) => o.value === sort);
   const reviewIdx = Math.max(0, reviewPresets.findIndex((r) => r.value === minReview));
   const filterCount =
@@ -392,10 +421,16 @@ export function SearchBar() {
         <ShareSearchLink />
       </div>
 
+      {showSources && (
+        <PillRow label="さがす場所" options={sourceOptions} activeIdx={sourceIdx} color="sky" onPick={pickSource} />
+      )}
       <PillRow label="並び替え" options={sortOptions} activeIdx={sortIdx} color="sky" onPick={pickSort} />
       <div className="flex flex-wrap gap-2">
         <ToggleButton open={panels.filters} label="絞り込み" count={filterCount} onClick={() => togglePanel("filters")} />
         <ToggleButton open={panels.keywords} label="キーワードで選ぶ" count={keywordCount} onClick={() => togglePanel("keywords")} />
+        {favCount > 0 ? (
+          <ToggleButton open={panels.favorites} label={`お気に入り（${favCount}）`} count={0} onClick={() => togglePanel("favorites")} />
+        ) : null}
       </div>
 
       {panels.filters && (
@@ -417,7 +452,7 @@ export function SearchBar() {
       )}
 
       <div className="space-y-3">
-        {(favPeople.length > 0 || favKeywords.length > 0) && (
+        {panels.favorites && favCount > 0 && (
           <div className="space-y-3 rounded-xl border border-red-500/20 bg-red-500/5 px-3 py-3">
             <span className="text-[11px] font-medium tracking-wide text-red-300/80">お気に入りから検索</span>
             {favPeople.length > 0 && (

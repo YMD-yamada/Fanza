@@ -94,3 +94,21 @@ export function titlesMatch(a: string, b: string): boolean {
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   return short.length >= 12 && long.includes(short);
 }
+
+/** 呼び名として使わない言葉（「素人」「人妻」など） */
+const NOT_NICKNAMES = new Set(["素人", "人妻", "熟女", "女子大生", "OL", "ギャル", "美女", "美少女", "奥様", "彼女", "女の子", "本人", "編"]);
+
+/**
+ * 素人作品のタイトルから呼び名を取り出す。例: 「… ココ（25）」→「ココ」、「Sちゃん（25）」→ null（1文字の英字は手がかりにならない）
+ * 年齢つきの「名前（数字）」を優先し、無ければ「○○ちゃん」。
+ */
+export function amateurNickname(title: string): string | null {
+  const t = title.normalize("NFKC");
+  const withAge = [...t.matchAll(/([ぁ-んァ-ヶー一-龠々A-Za-z]{2,8})(?:ちゃん|さん)?\s?\((\d{2})\)/g)];
+  const chan = [...t.matchAll(/([ぁ-んァ-ヶー一-龠々]{2,6})ちゃん/g)];
+  for (const m of [...withAge, ...chan]) {
+    const name = m[1].replace(/(ちゃん|さん)$/, "");
+    if (name.length >= 2 && !NOT_NICKNAMES.has(name)) return name;
+  }
+  return null;
+}

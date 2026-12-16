@@ -26,6 +26,8 @@ type Props = {
   priceMax: number;
   hasVideo: boolean;
   minReview?: number;
+  /** 「さがす場所」で選んだ売り場。続きを読むときもこの売り場だけにする。 */
+  source?: SourceId;
   initialItems: NormalizedItem[];
   totalCount: number;
   hasNext: boolean;
@@ -42,6 +44,7 @@ export function SearchResultsInfinite({
   priceMax,
   hasVideo,
   minReview = 0,
+  source,
   initialItems,
   totalCount,
   hasNext,
@@ -69,6 +72,7 @@ export function SearchResultsInfinite({
       p.set("sort", sort);
       p.set("cat", catalog);
       if (activeSource !== "all") p.set("source", activeSource);
+      else if (source) p.set("source", source);
       if (gteDate) p.set("gte_date", gteDate);
 
       const res = await fetch(`/api/search?${p.toString()}`);
@@ -107,6 +111,7 @@ export function SearchResultsInfinite({
     sort,
     gteDate,
     activeSource,
+    source,
     priceMin,
     priceMax,
     hasVideo,
